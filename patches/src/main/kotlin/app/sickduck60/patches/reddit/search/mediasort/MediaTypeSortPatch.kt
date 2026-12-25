@@ -383,7 +383,9 @@ val mediaTypeSortPatch = patch(
             emptyMoveIdx + 1,
             """
             if-eqz v$isEmptyReg, :morphe_keep_empty_flag
-            iget-object v$isEmptyReg, v${searchResultPair.first}, ${searchResultClass.type}->$nextCursorField:Ljava/lang/String;
+            move-object v$isEmptyReg, v${searchResultPair.first}
+            check-cast v$isEmptyReg, ${searchResultClass.type}
+            iget-object v$isEmptyReg, v$isEmptyReg, ${searchResultClass.type}->$nextCursorField:Ljava/lang/String;
             invoke-static { v$emitCtrlReg, v$isEmptyReg }, $EXTENSION_CLASS->shouldTreatPageAsNonEmpty(Ljava/lang/Object;Ljava/lang/String;)Z
             move-result v$isEmptyReg
             xor-int/lit8 v$isEmptyReg, v$isEmptyReg, 0x1

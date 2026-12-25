@@ -248,6 +248,11 @@ public final class MediaSortExtension {
                 }
             }
 
+            Object currentPostTypes = getFieldValue(filterValues, getFilterValuesPostTypesFieldName());
+            if (desiredPostTypes == null && (currentPostTypes == null || (currentPostTypes instanceof Collection<?> && ((Collection<?>) currentPostTypes).isEmpty()))) {
+                return filterValues;
+            }
+
             Object updated = copyFilterValuesWithPostTypes(filterValues, desiredPostTypes);
             if (updated != null) {
                 invokeMethod1(controller, getControllerSetValuesMethodName(), updated);
@@ -843,14 +848,14 @@ public final class MediaSortExtension {
         Class<?> cur = cls;
         while (cur != null) {
             for (Method m : cur.getDeclaredMethods()) {
-                if (m.getName().equals(name) && m.getParameterCount() == paramCount) {
+                if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
                     return m;
                 }
             }
             cur = cur.getSuperclass();
         }
         for (Method m : cls.getMethods()) {
-            if (m.getName().equals(name) && m.getParameterCount() == paramCount) {
+            if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
                 return m;
             }
         }
@@ -860,7 +865,7 @@ public final class MediaSortExtension {
     private static Constructor<?> findConstructor(Class<?> cls, int paramCount)
             throws NoSuchMethodException {
         for (Constructor<?> ctor : cls.getDeclaredConstructors()) {
-            if (ctor.getParameterCount() == paramCount) {
+            if (ctor.getParameterTypes().length == paramCount) {
                 ctor.setAccessible(true);
                 return ctor;
             }
