@@ -1,18 +1,16 @@
-# 👋🧩 Morphe Patches template
+# Reddit Media Sort Patches
 
-Template repository for Morphe Patches.
+Morphe patches for official Reddit (`com.reddit.frontpage`), adding a native **Media type** sort/filter dropdown (`Videos`, `GIFs`, `Albums`, `Images`) to Search -> Media results.
 
 ## ❓ About
 
-Patches for apps I like.
-
-<!-- TODO: Update this about section with a brief introduction/summary about this repo and what it offers. -->
+Adds a media type selector chip next to Relevance and Time Range in Reddit Search -> Media (`v2026.40.0`), supporting both **Filter** mode (requests `post_types` from Reddit and filters non-matching grid items) and **Reorder** mode (floats matching media items to the top).
 
 ### How to use these patches
 
-Click the button below, or manually add this repo url to Morphe Manager: https://github.com/xyz-user/xyz-patches
+Click the button below, or manually add this repo url to Morphe Manager: https://github.com/sickduck60/morphe-reddit-sort
 
-<a href="https://morphe.software/add-source?github=xyz-user/xyz-patches">
+<a href="https://morphe.software/add-source?github=sickduck60/morphe-reddit-sort">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
@@ -147,4 +145,4 @@ See the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation
 
 ## 📜 License
 
-UserXYZ Patches are licensed under the [GNU General Public License v3.0](LICENSE)
+Reddit Media Sort Patches are licensed under the [GNU General Public License v3.0](LICENSE)
