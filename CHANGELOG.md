@@ -1,3 +1,21 @@
+## [1.0.1-dev.3](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.2...v1.0.1-dev.3) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* scan more pages in reorder mode to float more matching posts ([62ef87d](https://github.com/sickduck60/morphe-reddit-sort/commit/62ef87dc18c63dfffe7766907783ca31df949ed9))
+
+## [1.0.1-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* scan ahead in reorder mode and remove leftover debug logs ([4471e2e](https://github.com/sickduck60/morphe-reddit-sort/commit/4471e2e311fa772cf4dad9bc4d0424f03ce8628f))
+
+## [1.0.1-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1-dev.1) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* fix media type filtering branch target and scan empty pages ([e0c6454](https://github.com/sickduck60/morphe-reddit-sort/commit/e0c64544950326e83bf3ec32639aa106a6618741))
+
 ## 1.0.0 (2026-12-25)
 
 ### ✨ New Features

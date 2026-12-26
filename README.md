@@ -15,8 +15,8 @@ Adds a **Media type** dropdown chip next to **Relevance** and **Time Range** in 
   - **Albums**: Gallery and multi-image posts (`PostGallery`).
   - **Images**: Single static image posts.
 - **Patch Option (`sortMode`)**:
-  - **`filter` (default)**: Sends Reddit's `post_types` GraphQL filter parameter on the Media tab and filters returned grid items client-side so only matching media posts appear.
-  - **`reorder`**: Leaves `post_types` unset and moves matching media posts to the top of each page while preserving non-matching results below.
+  - **`filter` (default, recommended)**: Filters search grid items client-side so only matching media posts appear, scanning past empty filtered pages automatically.
+  - **`reorder` *(deprecated)***: Moves matching media posts to the top while preserving non-matching results below. Deprecated because Reddit's Media tab ranks video posts heavily, leaving non-matching posts visible right beneath top matches.
 
 ### How to use these patches
 
@@ -31,7 +31,7 @@ Click the button below, or manually add this repo URL to Morphe Manager: `https:
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
-> **[v1.0.0](https://github.com/sickduck60/morphe-reddit-sort/releases/tag/v1.0.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**1 patch** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.0.1-dev.3](https://github.com/sickduck60/morphe-reddit-sort/releases/tag/v1.0.1-dev.3)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**1 patch** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|

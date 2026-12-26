@@ -71,6 +71,17 @@ public final class MediaSortExtension {
      */
     private static final Map<Object, MediaType> CONTROLLER_SELECTION =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Object, EmptyPageFetchState> EMPTY_PAGE_STATES =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final int MAX_EMPTY_PAGE_FETCHES = 7;
+    private static final int MAX_REORDER_PAGE_FETCHES = 9;
+    private static final int MIN_REORDER_MATCHES = 4;
+
+    private static final class EmptyPageFetchState {
+        int attempts;
+        Object firstPageResult;
+        final List<Object> accumulatedElements = new ArrayList<>();
+    }
 
     private static final ConcurrentHashMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Field> FIELD_CACHE = new ConcurrentHashMap<>();
@@ -192,6 +203,26 @@ public final class MediaSortExtension {
     }
 
     public static String getFilterValuesPaneFieldName() {
+        return "";
+    }
+
+    public static String getOutcomeSuccessClassName() {
+        return "";
+    }
+
+    public static String getOutcomeSuccessValueFieldName() {
+        return "";
+    }
+
+    public static String getPageResultFeedElementsFieldName() {
+        return "";
+    }
+
+    public static String getPageResultAfterIdFieldName() {
+        return "";
+    }
+
+    public static String getMediaElementClassName() {
         return "";
     }
 
@@ -327,23 +358,123 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Prevents premature Response.Empty on page 1 if client-side media filtering emptied the page
-     * while nextCursor is still available.
+     * Multi-page empty-filter scanning now runs inside SingleContentSearchPagingDataSource.getPagedData
+     * before this check, so any still-empty result should show Response.Empty cleanly (keeping modifier
+     * chips visible) rather than stalling Paging on an infinite loading spinner.
      */
     public static boolean shouldTreatPageAsNonEmpty(Object controller, String nextCursor) {
-        if (controller == null || nextCursor == null || nextCursor.isEmpty() || useReorderMode()) {
+        return false;
+    }
+
+    /**
+     * Hooked right after getDynamicComponentsPage returns in SingleContentSearchPagingDataSource.h.
+     * On the Media tab with an active MediaType filter/sort:
+     * - Filter mode: fetches subsequent pages when filtering empties the current page while a
+     *   nextCursor exists (up to MAX_EMPTY_PAGE_FETCHES extra pages) so Paging3 never stalls.
+     * - Reorder mode (initial load only): if Page 1 contains fewer than MIN_REORDER_MATCHES
+     *   matching items (for instance, video-only top results when sorting for GIFs or Albums),
+     *   accumulates up to MAX_REORDER_PAGE_FETCHES pages and floats matching items ahead of
+     *   non-matching ones.
+     */
+    public static boolean shouldFetchNextPageForEmptyFilter(
+            Object controller,
+            Object continuation,
+            boolean origIsFirst,
+            Object outcome
+    ) {
+        boolean reorderMode = useReorderMode();
+        if (controller == null || continuation == null || outcome == null) {
+            if (continuation != null) {
+                EMPTY_PAGE_STATES.remove(continuation);
+            }
+            return false;
+        }
+        if (reorderMode && !origIsFirst) {
+            EMPTY_PAGE_STATES.remove(continuation);
             return false;
         }
         try {
             Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
             if (filterValues == null) {
+                EMPTY_PAGE_STATES.remove(continuation);
                 return false;
             }
             String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            return PANE_MEDIA.equals(pane) && getSelected(controller) != MediaType.ALL;
+            MediaType selected = getSelected(controller);
+            if (!PANE_MEDIA.equals(pane) || selected == MediaType.ALL) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String successClassName = getOutcomeSuccessClassName();
+            if (successClassName.isEmpty() || !successClassName.equals(outcome.getClass().getName())) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String valueField = getOutcomeSuccessValueFieldName();
+            Object pageResult = getFieldValue(outcome, valueField);
+            if (pageResult == null) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String feedField = getPageResultFeedElementsFieldName();
+            String cursorField = getPageResultAfterIdFieldName();
+            Object feedObj = getFieldValue(pageResult, feedField);
+            boolean isEmpty = !(feedObj instanceof Collection<?>) || ((Collection<?>) feedObj).isEmpty();
+            String nextCursor = asString(getFieldValue(pageResult, cursorField));
+            boolean hasNextCursor = nextCursor != null && !nextCursor.isEmpty();
+
+            EmptyPageFetchState state = EMPTY_PAGE_STATES.get(continuation);
+            if (state == null) {
+                state = new EmptyPageFetchState();
+                EMPTY_PAGE_STATES.put(continuation, state);
+            }
+            if (origIsFirst && state.attempts == 0) {
+                state.firstPageResult = pageResult;
+            }
+
+            if (reorderMode) {
+                if (feedObj instanceof Collection<?>) {
+                    state.accumulatedElements.addAll((Collection<?>) feedObj);
+                }
+                int matchCount = countMatchingMediaElements(state.accumulatedElements, selected);
+                if (matchCount < MIN_REORDER_MATCHES
+                        && hasNextCursor
+                        && state.attempts < MAX_REORDER_PAGE_FETCHES) {
+                    state.attempts++;
+                    return true;
+                }
+
+                EMPTY_PAGE_STATES.remove(continuation);
+                if (state.attempts > 0 && state.firstPageResult != null) {
+                    List<Object> reordered = reorderElements(state.accumulatedElements, selected);
+                    setFieldValue(state.firstPageResult, feedField, reordered);
+                    setFieldValue(state.firstPageResult, cursorField, nextCursor);
+                    setFieldValue(outcome, valueField, state.firstPageResult);
+                }
+                return false;
+            }
+
+            if (isEmpty && hasNextCursor && state.attempts < MAX_EMPTY_PAGE_FETCHES) {
+                state.attempts++;
+                return true;
+            }
+
+            EMPTY_PAGE_STATES.remove(continuation);
+            String finalCursor = isEmpty ? null : nextCursor;
+            if (state.firstPageResult != null && state.firstPageResult != pageResult) {
+                setFieldValue(state.firstPageResult, feedField, feedObj);
+                setFieldValue(state.firstPageResult, cursorField, finalCursor);
+                setFieldValue(outcome, valueField, state.firstPageResult);
+            } else if (isEmpty && hasNextCursor) {
+                setFieldValue(pageResult, cursorField, null);
+            }
         } catch (Throwable ignored) {
-            return false;
+            EMPTY_PAGE_STATES.remove(continuation);
         }
+        return false;
     }
 
     /**
@@ -409,43 +540,89 @@ public final class MediaSortExtension {
             if (controller == null) {
                 return;
             }
+            Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
+            if (filterValues == null) {
+                return;
+            }
+            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            if (!PANE_MEDIA.equals(pane)) {
+                return;
+            }
             MediaType selected = getSelected(controller);
             if (selected == MediaType.ALL) {
                 return;
             }
             String postFieldName = getMediaElementPostFieldName();
+            String mediaElementClassName = getMediaElementClassName();
             if (useReorderMode()) {
-                List<Object> matching = new ArrayList<>();
-                List<Object> others = new ArrayList<>();
-                for (Object element : items) {
-                    if (element == null) {
-                        continue;
-                    }
-                    Object post = getFieldValue(element, postFieldName);
-                    if (classifyPost(post) == selected) {
-                        matching.add(element);
-                    } else {
-                        others.add(element);
-                    }
-                }
+                List<Object> reordered = reorderElements(items, selected);
                 items.clear();
-                items.addAll(matching);
-                items.addAll(others);
+                items.addAll(reordered);
             } else {
                 Iterator<Object> it = items.iterator();
                 while (it.hasNext()) {
                     Object element = it.next();
-                    if (element == null) {
-                        it.remove();
-                        continue;
-                    }
-                    Object post = getFieldValue(element, postFieldName);
-                    if (classifyPost(post) != selected) {
+                    if (!isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
                         it.remove();
                     }
                 }
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static int countMatchingMediaElements(Collection<?> elements, MediaType selected) {
+        if (elements == null || elements.isEmpty()) {
+            return 0;
+        }
+        String mediaElementClassName = getMediaElementClassName();
+        String postFieldName = getMediaElementPostFieldName();
+        int count = 0;
+        for (Object element : elements) {
+            if (isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static List<Object> reorderElements(Collection<?> elements, MediaType selected) {
+        List<Object> matching = new ArrayList<>(elements.size());
+        List<Object> others = new ArrayList<>(elements.size());
+        String mediaElementClassName = getMediaElementClassName();
+        String postFieldName = getMediaElementPostFieldName();
+        for (Object element : elements) {
+            if (element == null) {
+                continue;
+            }
+            if (isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
+                matching.add(element);
+            } else {
+                others.add(element);
+            }
+        }
+        matching.addAll(others);
+        return matching;
+    }
+
+    private static boolean isMatchingMediaElement(
+            Object element,
+            String mediaElementClassName,
+            String postFieldName,
+            MediaType selected
+    ) {
+        if (element == null) {
+            return false;
+        }
+        if (mediaElementClassName != null && !mediaElementClassName.isEmpty()
+                && !mediaElementClassName.equals(element.getClass().getName())) {
+            return false;
+        }
+        try {
+            Object post = getFieldValue(element, postFieldName);
+            return classifyPost(post) == selected;
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -460,16 +637,19 @@ public final class MediaSortExtension {
         try {
             // 1. Albums / Galleries
             Object gallery = invokeMethod0Safe(post, getPostGalleryGetterName());
+            String url = asString(invokeMethod0Safe(post, getPostUrlGetterName()));
             if (gallery != null) {
                 Object galleryItems = invokeMethod0Safe(gallery, "getItems");
                 if (galleryItems instanceof Collection<?> && !((Collection<?>) galleryItems).isEmpty()) {
                     return MediaType.ALBUM;
                 }
             }
+            if (url != null && url.contains("/gallery/")) {
+                return MediaType.ALBUM;
+            }
 
             boolean isVideo = Boolean.TRUE.equals(invokeMethod0Safe(post, getPostIsVideoGetterName()));
             String postHint = asString(invokeMethod0Safe(post, getPostHintGetterName()));
-            String url = asString(invokeMethod0Safe(post, getPostUrlGetterName()));
             Object preview = invokeMethod0Safe(post, getPostPreviewGetterName());
             Object linkMedia = invokeMethod0Safe(post, getPostLinkMediaGetterName());
 
@@ -797,6 +977,13 @@ public final class MediaSortExtension {
             return null;
         }
         return resolveField(target.getClass(), fieldName).get(target);
+    }
+
+    private static void setFieldValue(Object target, String fieldName, Object value) throws Exception {
+        if (target == null || fieldName == null || fieldName.isEmpty()) {
+            return;
+        }
+        resolveField(target.getClass(), fieldName).set(target, value);
     }
 
     private static Object invokeMethod0(Object target, String methodName) throws Exception {
