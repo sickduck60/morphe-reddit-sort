@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T16:05:43",
-  "description": "## [1.0.1-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1-dev.1) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* fix media type filtering branch target and scan empty pages ([e0c6454](https://github.com/sickduck60/morphe-reddit-sort/commit/e0c64544950326e83bf3ec32639aa106a6618741))",
-  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.1-dev.1/patches-1.0.1-dev.1.mpp",
+  "created_at": "2026-12-26T16:36:08",
+  "description": "## [1.0.1-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* scan ahead in reorder mode and remove leftover debug logs ([4471e2e](https://github.com/sickduck60/morphe-reddit-sort/commit/4471e2e311fa772cf4dad9bc4d0424f03ce8628f))",
+  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.1-dev.2/patches-1.0.1-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.0.1-dev.1"
+  "version": "1.0.1-dev.2"
 }
