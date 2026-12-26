@@ -1,3 +1,9 @@
+## [1.0.1-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1-dev.1) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* fix media type filtering branch target and scan empty pages ([e0c6454](https://github.com/sickduck60/morphe-reddit-sort/commit/e0c64544950326e83bf3ec32639aa106a6618741))
+
 ## 1.0.0 (2026-12-25)
 
 ### ✨ New Features
