@@ -71,6 +71,14 @@ public final class MediaSortExtension {
      */
     private static final Map<Object, MediaType> CONTROLLER_SELECTION =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Object, EmptyPageFetchState> EMPTY_PAGE_STATES =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final int MAX_EMPTY_PAGE_FETCHES = 7;
+
+    private static final class EmptyPageFetchState {
+        int attempts;
+        Object firstPageResult;
+    }
 
     private static final ConcurrentHashMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Field> FIELD_CACHE = new ConcurrentHashMap<>();
@@ -195,6 +203,22 @@ public final class MediaSortExtension {
         return "";
     }
 
+    public static String getOutcomeSuccessClassName() {
+        return "";
+    }
+
+    public static String getOutcomeSuccessValueFieldName() {
+        return "";
+    }
+
+    public static String getPageResultFeedElementsFieldName() {
+        return "";
+    }
+
+    public static String getPageResultAfterIdFieldName() {
+        return "";
+    }
+
     public static String getMediaElementPostFieldName() {
         return "";
     }
@@ -259,6 +283,7 @@ public final class MediaSortExtension {
                 return updated;
             }
         } catch (Throwable ignored) {
+            android.util.Log.e("MediaSortDbg", "processMediaItems failed", ignored);
         }
         return filterValues;
     }
@@ -327,23 +352,92 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Prevents premature Response.Empty on page 1 if client-side media filtering emptied the page
-     * while nextCursor is still available.
+     * Multi-page empty-filter scanning now runs inside SingleContentSearchPagingDataSource.getPagedData
+     * before this check, so any still-empty result should show Response.Empty cleanly (keeping modifier
+     * chips visible) rather than stalling Paging on an infinite loading spinner.
      */
     public static boolean shouldTreatPageAsNonEmpty(Object controller, String nextCursor) {
-        if (controller == null || nextCursor == null || nextCursor.isEmpty() || useReorderMode()) {
+        return false;
+    }
+
+    /**
+     * Hooked right after getDynamicComponentsPage returns in SingleContentSearchPagingDataSource.h.
+     * In Filter mode on the Media tab, if client-side filtering emptied the current page while a
+     * nextCursor exists, returns true (up to MAX_EMPTY_PAGE_FETCHES extra pages) so the patched loop
+     * fetches the next page instead of returning an empty page that stalls Paging3.
+     * Preserves Page 1 metadata/modifiers across multi-page retries for initial loads.
+     */
+    public static boolean shouldFetchNextPageForEmptyFilter(
+            Object controller,
+            Object continuation,
+            boolean origIsFirst,
+            Object outcome
+    ) {
+        if (controller == null || continuation == null || outcome == null || useReorderMode()) {
+            if (continuation != null) {
+                EMPTY_PAGE_STATES.remove(continuation);
+            }
             return false;
         }
         try {
             Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
             if (filterValues == null) {
+                EMPTY_PAGE_STATES.remove(continuation);
                 return false;
             }
             String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            return PANE_MEDIA.equals(pane) && getSelected(controller) != MediaType.ALL;
+            if (!PANE_MEDIA.equals(pane) || getSelected(controller) == MediaType.ALL) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String successClassName = getOutcomeSuccessClassName();
+            if (successClassName.isEmpty() || !successClassName.equals(outcome.getClass().getName())) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String valueField = getOutcomeSuccessValueFieldName();
+            Object pageResult = getFieldValue(outcome, valueField);
+            if (pageResult == null) {
+                EMPTY_PAGE_STATES.remove(continuation);
+                return false;
+            }
+
+            String feedField = getPageResultFeedElementsFieldName();
+            String cursorField = getPageResultAfterIdFieldName();
+            Object feedObj = getFieldValue(pageResult, feedField);
+            boolean isEmpty = !(feedObj instanceof Collection<?>) || ((Collection<?>) feedObj).isEmpty();
+            String nextCursor = asString(getFieldValue(pageResult, cursorField));
+
+            EmptyPageFetchState state = EMPTY_PAGE_STATES.get(continuation);
+            if (state == null) {
+                state = new EmptyPageFetchState();
+                EMPTY_PAGE_STATES.put(continuation, state);
+            }
+            if (origIsFirst && state.attempts == 0) {
+                state.firstPageResult = pageResult;
+            }
+
+            if (isEmpty && nextCursor != null && !nextCursor.isEmpty()
+                    && state.attempts < MAX_EMPTY_PAGE_FETCHES) {
+                state.attempts++;
+                return true;
+            }
+
+            EMPTY_PAGE_STATES.remove(continuation);
+            String finalCursor = isEmpty ? null : nextCursor;
+            if (state.firstPageResult != null && state.firstPageResult != pageResult) {
+                setFieldValue(state.firstPageResult, feedField, feedObj);
+                setFieldValue(state.firstPageResult, cursorField, finalCursor);
+                setFieldValue(outcome, valueField, state.firstPageResult);
+            } else if (isEmpty && nextCursor != null) {
+                setFieldValue(pageResult, cursorField, null);
+            }
         } catch (Throwable ignored) {
-            return false;
+            EMPTY_PAGE_STATES.remove(continuation);
         }
+        return false;
     }
 
     /**
@@ -409,6 +503,14 @@ public final class MediaSortExtension {
             if (controller == null) {
                 return;
             }
+            Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
+            if (filterValues == null) {
+                return;
+            }
+            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            if (!PANE_MEDIA.equals(pane)) {
+                return;
+            }
             MediaType selected = getSelected(controller);
             if (selected == MediaType.ALL) {
                 return;
@@ -460,16 +562,19 @@ public final class MediaSortExtension {
         try {
             // 1. Albums / Galleries
             Object gallery = invokeMethod0Safe(post, getPostGalleryGetterName());
+            String url = asString(invokeMethod0Safe(post, getPostUrlGetterName()));
             if (gallery != null) {
                 Object galleryItems = invokeMethod0Safe(gallery, "getItems");
                 if (galleryItems instanceof Collection<?> && !((Collection<?>) galleryItems).isEmpty()) {
                     return MediaType.ALBUM;
                 }
             }
+            if (url != null && url.contains("/gallery/")) {
+                return MediaType.ALBUM;
+            }
 
             boolean isVideo = Boolean.TRUE.equals(invokeMethod0Safe(post, getPostIsVideoGetterName()));
             String postHint = asString(invokeMethod0Safe(post, getPostHintGetterName()));
-            String url = asString(invokeMethod0Safe(post, getPostUrlGetterName()));
             Object preview = invokeMethod0Safe(post, getPostPreviewGetterName());
             Object linkMedia = invokeMethod0Safe(post, getPostLinkMediaGetterName());
 
@@ -509,6 +614,7 @@ public final class MediaSortExtension {
                 return MediaType.IMAGE;
             }
         } catch (Throwable ignored) {
+            android.util.Log.e("MediaSortDbg", "processMediaItems failed", ignored);
         }
         return MediaType.ALL;
     }
@@ -632,6 +738,7 @@ public final class MediaSortExtension {
                 return getFieldValue(firstBehavior, telemetryField);
             }
         } catch (Throwable ignored) {
+            android.util.Log.e("MediaSortDbg", "processMediaItems failed", ignored);
         }
         return null;
     }
@@ -797,6 +904,13 @@ public final class MediaSortExtension {
             return null;
         }
         return resolveField(target.getClass(), fieldName).get(target);
+    }
+
+    private static void setFieldValue(Object target, String fieldName, Object value) throws Exception {
+        if (target == null || fieldName == null || fieldName.isEmpty()) {
+            return;
+        }
+        resolveField(target.getClass(), fieldName).set(target, value);
     }
 
     private static Object invokeMethod0(Object target, String methodName) throws Exception {

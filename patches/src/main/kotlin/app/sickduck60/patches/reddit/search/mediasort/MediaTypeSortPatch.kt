@@ -1,7 +1,9 @@
 package app.sickduck60.patches.reddit.search.mediasort
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
@@ -19,6 +21,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -250,9 +253,87 @@ val mediaTypeSortPatch = patch(
         }
         val searchResultPair = Pair(searchResultObjReg, searchResultIgetRef.definingClass)
         val searchResultClass = classDefBy(searchResultPair.second)
+        val pageResultFeedElementsField = searchResultIgetRef.name
         val nextCursorField = searchResultClass.instanceFields.firstOrNull { f ->
             f.type == "Ljava/lang/String;"
         }?.name ?: throw PatchException("Missing nextCursor field on search response class")
+
+        // Resolve multi-page empty-filter retry loop site inside getPagedData (Hook B0).
+        val thisParamReg = (pagedDataInsns[0] as TwoRegisterInstruction).registerB
+        val getPageCallIdx = pagedDataInsns.indexOfFirst { insn ->
+            insn.opcode == Opcode.INVOKE_VIRTUAL_RANGE &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == dataSourceClass.type && mr.parameterTypes.size == 6
+                } == true
+        }
+        if (getPageCallIdx < 0) throw PatchException("Missing getDynamicComponentsPage call in getPagedData")
+        val getPageCallInsn = pagedDataInsns[getPageCallIdx] as RegisterRangeInstruction
+        val getPageCallRef = (getPageCallInsn as ReferenceInstruction).reference as MethodReference
+        val pageStartReg = getPageCallInsn.startRegister
+        val pageContReg = pageStartReg + 6
+        if (pageContReg > 15 || emitCtrlReg > 15 || emitCtrlReg <= pageContReg) {
+            throw PatchException("Unexpected getPagedData register layout for multi-page filter loop")
+        }
+
+        val ifNeIdx = pagedDataInsns.drop(getPageCallIdx).indexOfFirst { insn ->
+            insn.opcode == Opcode.IF_NE
+        }.let { if (it >= 0) it + getPageCallIdx else -1 }
+        if (ifNeIdx < 0) throw PatchException("Missing COROUTINE_SUSPENDED check in getPagedData")
+        val ifNeInsn = pagedDataInsns[ifNeIdx] as TwoRegisterInstruction
+        val pageOutcomeReg = ifNeInsn.registerA
+        val suspendedReg = ifNeInsn.registerB
+        if (suspendedReg <= pageContReg || pageOutcomeReg > 15) {
+            throw PatchException("Unexpected COROUTINE_SUSPENDED register layout in getPagedData")
+        }
+
+        val outcomeCastIdx = pagedDataInsns.drop(ifNeIdx).indexOfFirst { insn ->
+            insn.opcode == Opcode.CHECK_CAST
+        }.let { if (it >= 0) it + ifNeIdx else -1 }
+        if (outcomeCastIdx < 0) throw PatchException("Missing outcome check-cast in getPagedData")
+        val outcomeCastType =
+            ((pagedDataInsns[outcomeCastIdx] as ReferenceInstruction).reference as TypeReference).type
+        val origIsFirstReg = (pagedDataInsns[outcomeCastIdx - 1] as? TwoRegisterInstruction)?.registerA
+            ?: throw PatchException("Missing origIsFirst move before outcome check-cast")
+        if (origIsFirstReg != pageStartReg) {
+            throw PatchException("Unexpected origIsFirst register in getPagedData")
+        }
+
+        val i0FieldRef = pagedDataInsns.subList(0, getPageCallIdx).firstOrNull { insn ->
+            insn.opcode == Opcode.IGET &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.let { fr ->
+                    fr.name.startsWith("I$") && fr.type == "I"
+                } == true &&
+                (insn as TwoRegisterInstruction).registerA == origIsFirstReg &&
+                insn.registerB == pageContReg
+        }?.let { (it as ReferenceInstruction).reference as FieldReference }
+            ?: throw PatchException("Missing I0 field read on getPagedData continuation")
+
+        val clcType = getPageCallRef.parameterTypes[1].toString()
+        val tjdType = getPageCallRef.parameterTypes[2].toString()
+        val filterValuesGetterRef = (pagedDataInsns[getValuesCallIdx] as ReferenceInstruction).reference as MethodReference
+        val clcGetterRef = pagedDataInsns.subList(getValuesCallIdx + 1, getPageCallIdx).firstOrNull { insn ->
+            insn.opcode == Opcode.INVOKE_INTERFACE &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == vmControllerClass.type && mr.returnType == clcType && mr.parameterTypes.isEmpty()
+                } == true
+        }?.let { (it as ReferenceInstruction).reference as MethodReference }
+            ?: throw PatchException("Missing clc getter call in getPagedData")
+        val tjdGetterRef = pagedDataInsns.subList(getValuesCallIdx + 1, getPageCallIdx).firstOrNull { insn ->
+            insn.opcode == Opcode.INVOKE_INTERFACE &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == vmControllerClass.type && mr.returnType == tjdType && mr.parameterTypes.isEmpty()
+                } == true
+        }?.let { (it as ReferenceInstruction).reference as MethodReference }
+            ?: throw PatchException("Missing tjd getter call in getPagedData")
+
+        val outcomeSuccessType = pagedDataInsns.drop(outcomeCastIdx + 1).firstOrNull { insn ->
+            insn.opcode == Opcode.INSTANCE_OF
+        }?.let { ((it as ReferenceInstruction).reference as TypeReference).type }
+            ?: throw PatchException("Missing Success instance-of check in getPagedData")
+        val outcomeSuccessClass = classDefBy(outcomeSuccessType)
+        val outcomeSuccessValueField = outcomeSuccessClass.instanceFields.firstOrNull { f ->
+            f.type == "Ljava/lang/Object;"
+        }?.name ?: throw PatchException("Missing value field on outcome Success wrapper")
 
         // Resolve mapDynamicComponentsElements (SingleContentSearchPagingDataSource.o)
         val mapElementsMethod = mutableClassDefBy(dataSourceClass.type).methods.firstOrNull { method ->
@@ -291,12 +372,35 @@ val mediaTypeSortPatch = patch(
                 } == true
         }.let { if (it >= 0) it + mediaElementInitIdx else -1 }
         if (addAllIdx < 0) throw PatchException("Missing List.addAll after media element loop")
-        val mediaListReg = (mapInsns[addAllIdx] as FiveRegisterInstruction).registerD
+        val addAllInsn = mapInsns[addAllIdx] as FiveRegisterInstruction
+        val addAllReceiverReg = addAllInsn.registerC
+        val mediaListReg = addAllInsn.registerD
         val dataSourceSelfReg = mapInsns.subList(0, mediaElementInitIdx).lastOrNull { insn ->
             insn.opcode == Opcode.IGET_OBJECT &&
                 ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.definingClass == dataSourceClass.type
         }?.let { (it as TwoRegisterInstruction).registerB }
             ?: throw PatchException("Missing low-register DataSource self before SearchDynamicMediaElement")
+
+        // Optional second hook site for RowComponent (Lu1b0) horizontal media clusters (Lisc0.<init>).
+        val rowMediaInitIdx = mapInsns.drop(addAllIdx + 1).indexOfFirst { insn ->
+            (insn.opcode == Opcode.INVOKE_DIRECT || insn.opcode == Opcode.INVOKE_DIRECT_RANGE) &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == mediaElementClassName && mr.name == "<init>"
+                } == true
+        }.let { if (it >= 0) it + addAllIdx + 1 else -1 }
+
+        val rowContainerInitIdx = if (rowMediaInitIdx >= 0) {
+            mapInsns.drop(rowMediaInitIdx + 1).indexOfFirst { insn ->
+                insn.opcode == Opcode.INVOKE_DIRECT &&
+                    ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                        mr.name == "<init>" &&
+                            mr.parameterTypes.size == 3 &&
+                            mr.parameterTypes[1].toString() == "Ljava/util/ArrayList;"
+                    } == true
+            }.let { if (it >= 0) it + rowMediaInitIdx + 1 else -1 }
+        } else {
+            -1
+        }
 
         // 8. Locate Loa9 check & ViewModel reload method inside ui/g.emit.
         val collectorMethod = CombinedSearchResultsEventCollectorFingerprint.method
@@ -358,6 +462,10 @@ val mediaTypeSortPatch = patch(
         patchStringConfig(extensionClass, "getViewModelReloadMethodName", vmReloadMethod)
         patchStringConfig(extensionClass, "getFilterValuesPostTypesFieldName", filterValuesPostTypesField)
         patchStringConfig(extensionClass, "getFilterValuesPaneFieldName", filterValuesPaneField)
+        patchStringConfig(extensionClass, "getOutcomeSuccessClassName", toJavaName(outcomeSuccessType))
+        patchStringConfig(extensionClass, "getOutcomeSuccessValueFieldName", outcomeSuccessValueField)
+        patchStringConfig(extensionClass, "getPageResultFeedElementsFieldName", pageResultFeedElementsField)
+        patchStringConfig(extensionClass, "getPageResultAfterIdFieldName", nextCursorField)
         patchStringConfig(extensionClass, "getMediaElementPostFieldName", mediaElementPostField)
         patchStringConfig(extensionClass, "getPostIsVideoGetterName", postIsVideoGetter)
         patchStringConfig(extensionClass, "getPostHintGetterName", postHintGetter)
@@ -393,6 +501,50 @@ val mediaTypeSortPatch = patch(
             """.trimIndent(),
         )
 
+        // Hook B0 (in getPagedData): if Filter mode emptied the current page while nextCursor != null,
+        // fetch subsequent pages cleanly across coroutine suspensions until matches are found or limit reached.
+        // Replace outcomeCastIdx with nop so both the resume jump and sync path land on :morphe_empty_loop.
+        val loopBoolReg = pageStartReg + 1
+        val arg1Reg = pageStartReg + 1
+        val arg2Reg = pageStartReg + 2
+        val arg3Reg = pageStartReg + 3
+        val isFirstParamReg = pageStartReg + 4
+        val forceParamReg = pageStartReg + 5
+        val pageCallParams = getPageCallRef.parameterTypes.joinToString("")
+        val i0FieldDescriptor = "${i0FieldRef.definingClass}->${i0FieldRef.name}:${i0FieldRef.type}"
+        pagedDataMethod.addInstructions(
+            outcomeCastIdx + 1,
+            """
+            :morphe_empty_loop
+            invoke-static { v$emitCtrlReg, v$pageContReg, v$origIsFirstReg, v$pageOutcomeReg }, $EXTENSION_CLASS->shouldFetchNextPageForEmptyFilter(Ljava/lang/Object;Ljava/lang/Object;ZLjava/lang/Object;)Z
+            move-result v$loopBoolReg
+            if-eqz v$loopBoolReg, :morphe_empty_loop_done
+            iput v$origIsFirstReg, v$pageContReg, $i0FieldDescriptor
+            const/4 v$isFirstParamReg, 0x0
+            const/4 v$forceParamReg, 0x0
+            invoke-interface { v$emitCtrlReg }, ${filterValuesGetterRef.definingClass}->${filterValuesGetterRef.name}()${filterValuesGetterRef.returnType}
+            move-result-object v$arg1Reg
+            invoke-static { v$emitCtrlReg, v$arg1Reg }, $EXTENSION_CLASS->applyFilterValuesForMedia(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v$arg1Reg
+            check-cast v$arg1Reg, Lcom/reddit/search/domain/model/FilterValues;
+            invoke-interface { v$emitCtrlReg }, ${clcGetterRef.definingClass}->${clcGetterRef.name}()${clcGetterRef.returnType}
+            move-result-object v$arg2Reg
+            invoke-interface { v$emitCtrlReg }, ${tjdGetterRef.definingClass}->${tjdGetterRef.name}()${tjdGetterRef.returnType}
+            move-result-object v$arg3Reg
+            move-object/from16 v$pageStartReg, v$thisParamReg
+            invoke-virtual/range { v$pageStartReg .. v$pageContReg }, ${getPageCallRef.definingClass}->${getPageCallRef.name}($pageCallParams)${getPageCallRef.returnType}
+            move-result-object v$pageOutcomeReg
+            if-ne v$pageOutcomeReg, v$suspendedReg, :morphe_empty_sync
+            return-object v$suspendedReg
+            :morphe_empty_sync
+            iget v$origIsFirstReg, v$pageContReg, $i0FieldDescriptor
+            goto :morphe_empty_loop
+            :morphe_empty_loop_done
+            check-cast v$pageOutcomeReg, $outcomeCastType
+            """.trimIndent(),
+        )
+        pagedDataMethod.replaceInstruction(outcomeCastIdx, "nop")
+
         // Hook C (in getPagedData): apply FilterValues.postTypes right after Lewc0.b()
         pagedDataMethod.addInstructions(
             filterValuesMoveIdx + 1,
@@ -403,12 +555,34 @@ val mediaTypeSortPatch = patch(
             """.trimIndent(),
         )
 
-        // Hook D (in mapDynamicComponentsElements): filter/reorder SearchDynamicMediaElement list
-        mapElementsMethod.addInstructions(
+        // Hook D2 (in mapDynamicComponentsElements): also filter/reorder RowComponent SearchDynamicMediaElement lists.
+        if (rowContainerInitIdx >= 0) {
+            val rowInitInsn = mapInsns[rowContainerInitIdx] as FiveRegisterInstruction
+            val rowInitRef = (rowInitInsn as ReferenceInstruction).reference as MethodReference
+            val rowTitleReg = rowInitInsn.registerD
+            val rowListReg = rowInitInsn.registerE
+            val rowTelemetryReg = rowInitInsn.registerF
+            val rowTargetReg = rowInitInsn.registerC
+            val rowParams = rowInitRef.parameterTypes.joinToString("")
+            mapElementsMethod.addInstruction(
+                rowContainerInitIdx + 1,
+                "invoke-direct { v$rowTargetReg, v$rowTitleReg, v$rowListReg, v$rowTelemetryReg }, ${rowInitRef.definingClass}-><init>($rowParams)V",
+            )
+            mapElementsMethod.replaceInstruction(
+                rowContainerInitIdx,
+                "invoke-static { v$dataSourceSelfReg, v$rowListReg }, $EXTENSION_CLASS->processMediaItems(Ljava/lang/Object;Ljava/util/List;)V",
+            )
+        }
+
+        // Hook D (in mapDynamicComponentsElements): replace addAll in-place (preserving loop-exit branch label
+        // on addAllIdx) and emit the original List.addAll immediately after processMediaItems.
+        mapElementsMethod.addInstruction(
+            addAllIdx + 1,
+            "invoke-interface { v$addAllReceiverReg, v$mediaListReg }, Ljava/util/List;->addAll(Ljava/util/Collection;)Z",
+        )
+        mapElementsMethod.replaceInstruction(
             addAllIdx,
-            """
-            invoke-static { v$dataSourceSelfReg, v$mediaListReg }, $EXTENSION_CLASS->processMediaItems(Ljava/lang/Object;Ljava/util/List;)V
-            """.trimIndent(),
+            "invoke-static { v$dataSourceSelfReg, v$mediaListReg }, $EXTENSION_CLASS->processMediaItems(Ljava/lang/Object;Ljava/util/List;)V",
         )
 
         // Hook E (in ui/g.emit): intercept synthetic dropdown clicks cleanly.
