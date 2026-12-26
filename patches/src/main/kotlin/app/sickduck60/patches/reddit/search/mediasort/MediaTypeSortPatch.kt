@@ -44,10 +44,10 @@ val mediaTypeSortPatch = patch(
         default = "filter",
         values = mapOf(
             "Filter (only matching media)" to "filter",
-            "Reorder (matching media first)" to "reorder",
+            "Reorder (Deprecated - matching media first)" to "reorder",
         ),
         title = "Media sort mode",
-        description = "Filter hides non-matching posts (and requests post_types from Reddit). Reorder keeps all results and floats matching media posts to the top.",
+        description = "Filter hides non-matching posts and automatically advances past empty pages. Reorder is deprecated (keeps all results and floats matches to the top, which leaves non-matching items below on video-heavy searches).",
     )
 
     execute {
