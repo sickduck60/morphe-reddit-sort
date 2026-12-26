@@ -1,5 +1,7 @@
 package app.sickduck60.extension.reddit;
 
+import app.sickduck60.extension.shared.Logger;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -289,7 +291,8 @@ public final class MediaSortExtension {
                 invokeMethod1(controller, getControllerSetValuesMethodName(), updated);
                 return updated;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "applyFilterValuesForMedia failure", ex);
         }
         return filterValues;
     }
@@ -352,7 +355,8 @@ public final class MediaSortExtension {
                     immutableLocalModifiers
             );
             return cloned != null ? cloned : responseMetadata;
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "onEmitResponseMetadata failure", ex);
             return responseMetadata;
         }
     }
@@ -471,7 +475,8 @@ public final class MediaSortExtension {
             } else if (isEmpty && hasNextCursor) {
                 setFieldValue(pageResult, cursorField, null);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "shouldFetchNextPageForEmptyFilter failure", ex);
             EMPTY_PAGE_STATES.remove(continuation);
         }
         return false;
@@ -522,7 +527,8 @@ public final class MediaSortExtension {
             // Trigger paging refresh from page 1.
             invokeMethod0(viewModel, getViewModelReloadMethodName());
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "handleModifierEvent failure", ex);
             return false;
         }
     }
@@ -567,7 +573,8 @@ public final class MediaSortExtension {
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "processMediaItems failure", ex);
         }
     }
 
@@ -621,7 +628,8 @@ public final class MediaSortExtension {
         try {
             Object post = getFieldValue(element, postFieldName);
             return classifyPost(post) == selected;
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "isMatchingMediaElement failure", ex);
             return false;
         }
     }
@@ -688,7 +696,8 @@ public final class MediaSortExtension {
                     || preview != null) {
                 return MediaType.IMAGE;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "classifyPost failure", ex);
         }
         return MediaType.ALL;
     }
@@ -788,7 +797,8 @@ public final class MediaSortExtension {
             );
 
             return dropdownCtor.newInstance(MODIFIER_ID, presentation, behaviors);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "createSyntheticDropdown failure", ex);
             return null;
         }
     }
@@ -811,7 +821,8 @@ public final class MediaSortExtension {
             if (telemetryField != null && !telemetryField.isEmpty()) {
                 return getFieldValue(firstBehavior, telemetryField);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "extractTelemetry failure", ex);
         }
         return null;
     }
@@ -825,7 +836,8 @@ public final class MediaSortExtension {
             Class<?> telemetryCls = resolveClass(getTelemetryClassName());
             Constructor<?> telemetryCtor = findConstructor(telemetryCls, 1);
             return telemetryCtor.newInstance(trackingCtx);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "createFallbackTelemetry failure", ex);
             return null;
         }
     }
@@ -854,7 +866,8 @@ public final class MediaSortExtension {
         try {
             Class<?> cls = resolveClass("com.reddit.search.domain.model.FilterPostType");
             return Enum.valueOf((Class<Enum>) cls, name);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "resolveFilterPostType failure: " + name, ex);
             return null;
         }
     }
@@ -864,7 +877,8 @@ public final class MediaSortExtension {
             Class<?> helperCls = resolveClass(getImmutableListHelperClassName());
             Method method = findMethod1(helperCls, getImmutableListHelperMethodName());
             return method.invoke(null, iterable);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "toImmutableList failure", ex);
             return null;
         }
     }
@@ -886,7 +900,8 @@ public final class MediaSortExtension {
                         : getFieldValue(oldValues, name);
             }
             return ctor.newInstance(args);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "copyFilterValuesWithPostTypes failure", ex);
             return null;
         }
     }
@@ -911,7 +926,8 @@ public final class MediaSortExtension {
                         : getFieldValue(oldMetadata, name);
             }
             return ctor.newInstance(args);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "copyResponseMetadataWithLocalModifiers failure", ex);
             return null;
         }
     }
@@ -1003,7 +1019,8 @@ public final class MediaSortExtension {
         }
         try {
             return invokeMethod0(target, methodName);
-        } catch (Throwable ignored) {
+        } catch (Throwable ex) {
+            Logger.printException(() -> "invokeMethod0Safe failure: " + methodName, ex);
             return null;
         }
     }
