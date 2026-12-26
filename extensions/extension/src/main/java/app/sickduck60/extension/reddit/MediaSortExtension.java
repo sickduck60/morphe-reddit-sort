@@ -74,7 +74,8 @@ public final class MediaSortExtension {
     private static final Map<Object, EmptyPageFetchState> EMPTY_PAGE_STATES =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final int MAX_EMPTY_PAGE_FETCHES = 7;
-    private static final int MIN_REORDER_MATCHES = 2;
+    private static final int MAX_REORDER_PAGE_FETCHES = 9;
+    private static final int MIN_REORDER_MATCHES = 4;
 
     private static final class EmptyPageFetchState {
         int attempts;
@@ -372,7 +373,8 @@ public final class MediaSortExtension {
      *   nextCursor exists (up to MAX_EMPTY_PAGE_FETCHES extra pages) so Paging3 never stalls.
      * - Reorder mode (initial load only): if Page 1 contains fewer than MIN_REORDER_MATCHES
      *   matching items (for instance, video-only top results when sorting for GIFs or Albums),
-     *   accumulates subsequent pages and floats matching items ahead of non-matching ones.
+     *   accumulates up to MAX_REORDER_PAGE_FETCHES pages and floats matching items ahead of
+     *   non-matching ones.
      */
     public static boolean shouldFetchNextPageForEmptyFilter(
             Object controller,
@@ -440,7 +442,7 @@ public final class MediaSortExtension {
                 int matchCount = countMatchingMediaElements(state.accumulatedElements, selected);
                 if (matchCount < MIN_REORDER_MATCHES
                         && hasNextCursor
-                        && state.attempts < MAX_EMPTY_PAGE_FETCHES) {
+                        && state.attempts < MAX_REORDER_PAGE_FETCHES) {
                     state.attempts++;
                     return true;
                 }
