@@ -1,3 +1,9 @@
+## [1.0.1-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* scan ahead in reorder mode and remove leftover debug logs ([4471e2e](https://github.com/sickduck60/morphe-reddit-sort/commit/4471e2e311fa772cf4dad9bc4d0424f03ce8628f))
+
 ## [1.0.1-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1-dev.1) (2026-12-26)
 
 ### 🐛 Bug Fixes
