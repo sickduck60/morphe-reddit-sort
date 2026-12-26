@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.1-dev.3",
+  "version": "1.0.1",
   "patches": [
     {
       "name": "Media type sort",
@@ -31,13 +31,13 @@
         {
           "key": "sortMode",
           "title": "Media sort mode",
-          "description": "Filter hides non-matching posts (and requests post_types from Reddit). Reorder keeps all results and floats matching media posts to the top.",
+          "description": "Filter hides non-matching posts and automatically advances past empty pages. Reorder is deprecated (keeps all results and floats matches to the top, which leaves non-matching items below on video-heavy searches).",
           "required": false,
           "type": "kotlin.String",
           "default": "filter",
           "values": {
             "Filter (only matching media)": "filter",
-            "Reorder (matching media first)": "reorder"
+            "Reorder (Deprecated - matching media first)": "reorder"
           }
         }
       ]
