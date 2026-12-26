@@ -466,6 +466,7 @@ val mediaTypeSortPatch = patch(
         patchStringConfig(extensionClass, "getOutcomeSuccessValueFieldName", outcomeSuccessValueField)
         patchStringConfig(extensionClass, "getPageResultFeedElementsFieldName", pageResultFeedElementsField)
         patchStringConfig(extensionClass, "getPageResultAfterIdFieldName", nextCursorField)
+        patchStringConfig(extensionClass, "getMediaElementClassName", toJavaName(mediaElementClassName))
         patchStringConfig(extensionClass, "getMediaElementPostFieldName", mediaElementPostField)
         patchStringConfig(extensionClass, "getPostIsVideoGetterName", postIsVideoGetter)
         patchStringConfig(extensionClass, "getPostHintGetterName", postHintGetter)
