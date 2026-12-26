@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T17:14:52",
-  "description": "## 1.0.0 (2026-12-25)\n\n### ✨ New Features\n\n* add Reddit media type sort patch ([c42c452](https://github.com/sickduck60/morphe-reddit-sort/commit/c42c452fd1f5ea5d7cbee1ea365e83cb3ec952c5))\n\n### 🐛 Bug Fixes\n\n* fix ART VerifyError on search and support all 2026.40.0 builds ([cfbc3ad](https://github.com/sickduck60/morphe-reddit-sort/commit/cfbc3ad37cb1810a15ea51af2cc4e4fee5f1b96d))",
-  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.0/patches-1.0.0.mpp",
+  "created_at": "2026-12-26T16:05:43",
+  "description": "## [1.0.1-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1-dev.1) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* fix media type filtering branch target and scan empty pages ([e0c6454](https://github.com/sickduck60/morphe-reddit-sort/commit/e0c64544950326e83bf3ec32639aa106a6618741))",
+  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.1-dev.1/patches-1.0.1-dev.1.mpp",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.0.1-dev.1"
 }
