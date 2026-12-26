@@ -1,3 +1,9 @@
+## [1.0.1-dev.3](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.2...v1.0.1-dev.3) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* scan more pages in reorder mode to float more matching posts ([62ef87d](https://github.com/sickduck60/morphe-reddit-sort/commit/62ef87dc18c63dfffe7766907783ca31df949ed9))
+
 ## [1.0.1-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-26)
 
 ### 🐛 Bug Fixes
