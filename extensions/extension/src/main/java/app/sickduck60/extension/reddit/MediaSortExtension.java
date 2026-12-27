@@ -69,29 +69,29 @@ public final class MediaSortExtension {
     // -------------------------------------------------------------------------
 
     public interface FilterValuesAccess {
-        String patch_getPane();
+        String patch_mediaSort_getPane();
 
-        List<?> patch_getPostTypes();
+        List<?> patch_mediaSort_getPostTypes();
 
-        Object patch_getQuery();
+        Object patch_mediaSort_getQuery();
 
-        Object patch_withPostTypes(List<?> postTypes);
+        Object patch_mediaSort_withPostTypes(List<?> postTypes);
     }
 
     public interface QueryAccess {
-        String patch_getQuery();
+        String patch_mediaSort_getQuery();
     }
 
     public interface ResponseMetadataAccess {
-        Object patch_getLocalModifiers();
+        Object patch_mediaSort_getLocalModifiers();
 
-        Object patch_withLocalModifiers(Object localModifiers);
+        Object patch_mediaSort_withLocalModifiers(Object localModifiers);
 
-        Object patch_createFallbackTelemetry();
+        Object patch_mediaSort_createFallbackTelemetry();
 
-        Object patch_createDropdownOption(String title, String subtitle, boolean selected);
+        Object patch_mediaSort_createDropdownOption(String title, String subtitle, boolean selected);
 
-        Object patch_createDropdownPresentation(
+        Object patch_mediaSort_createDropdownPresentation(
                 String id,
                 String title,
                 List<?> options,
@@ -99,120 +99,120 @@ public final class MediaSortExtension {
                 boolean hasActiveFilter
         );
 
-        Object patch_createFilterBehavior(
+        Object patch_mediaSort_createFilterBehavior(
                 String behaviorId,
                 String pane,
                 Object navType,
                 Object telemetry
         );
 
-        Object patch_createSearchDropdown(String id, Object presentation, List<?> behaviors);
+        Object patch_mediaSort_createSearchDropdown(String id, Object presentation, List<?> behaviors);
     }
 
     public interface OnDropdownItemClickedEventAccess {
-        String patch_getModifierId();
+        String patch_mediaSort_getModifierId();
 
-        String patch_getBehaviorId();
+        String patch_mediaSort_getBehaviorId();
     }
 
     public interface FilterBehaviorAccess {
-        Object patch_getTelemetry();
+        Object patch_mediaSort_getTelemetry();
     }
 
     public interface ViewModelAccess {
-        Object patch_getController();
+        Object patch_mediaSort_getController();
 
-        void patch_reload();
+        void patch_mediaSort_reload();
     }
 
     public interface PagingDataSourceAccess {
-        Object patch_getController();
+        Object patch_mediaSort_getController();
     }
 
     public interface OutcomeSuccessAccess {
-        Object patch_getValue();
+        Object patch_mediaSort_getValue();
 
-        void patch_setValue(Object value);
+        void patch_mediaSort_setValue(Object value);
     }
 
     public interface PageResultAccess {
-        List<?> patch_getFeedElements();
+        List<?> patch_mediaSort_getFeedElements();
 
-        void patch_setFeedElements(List<?> elements);
+        void patch_mediaSort_setFeedElements(List<?> elements);
 
-        String patch_getAfterId();
+        String patch_mediaSort_getAfterId();
 
-        void patch_setAfterId(String afterId);
+        void patch_mediaSort_setAfterId(String afterId);
     }
 
     public interface MediaElementAccess {
-        Object patch_getPost();
+        Object patch_mediaSort_getPost();
     }
 
     public interface MediaSourceAccess {
-        Object patch_getGallery();
+        Object patch_mediaSort_getGallery();
 
-        String patch_getUrl();
+        String patch_mediaSort_getUrl();
 
-        boolean patch_isVideo();
+        boolean patch_mediaSort_isVideo();
 
-        String patch_getPostHint();
+        String patch_mediaSort_getPostHint();
 
-        Object patch_getPreview();
+        Object patch_mediaSort_getPreview();
 
-        Object patch_getMedia();
+        Object patch_mediaSort_getMedia();
     }
 
     public interface SearchPostAccess {
-        Object patch_getLink();
+        Object patch_mediaSort_getLink();
     }
 
     public interface PostGalleryAccess {
-        List<?> patch_getItems();
+        List<?> patch_mediaSort_getItems();
     }
 
     public interface PreviewAccess {
-        List<?> patch_getImages();
+        List<?> patch_mediaSort_getImages();
 
-        Object patch_getRedditVideoPreview();
+        Object patch_mediaSort_getRedditVideoPreview();
     }
 
     public interface PreviewImageAccess {
-        Object patch_getVariants();
+        Object patch_mediaSort_getVariants();
     }
 
     public interface VariantsAccess {
-        Object patch_getGif();
+        Object patch_mediaSort_getGif();
 
-        Object patch_getMp4();
+        Object patch_mediaSort_getMp4();
     }
 
     public interface LinkMediaAccess {
-        Object patch_getRedditVideo();
+        Object patch_mediaSort_getRedditVideo();
     }
 
     public interface RedditVideoAccess {
-        boolean patch_isGif();
+        boolean patch_mediaSort_isGif();
     }
 
     public interface CachedMediaRequestAccess {
-        Object patch_getFilterValues();
+        Object patch_mediaSort_getFilterValues();
     }
 
     public interface SearchMediaDataSourceAccess {
-        Object patch_getCacheHolder();
+        Object patch_mediaSort_getCacheHolder();
     }
 
     public interface SearchCacheHolderAccess {
-        Map<?, ?> patch_getCacheMap();
+        Map<?, ?> patch_mediaSort_getCacheMap();
     }
 
     public interface FullBleedConfigAccess {
-        Object patch_getParams();
+        Object patch_mediaSort_getParams();
     }
 
     public interface MediaDataSourceParamsAccess {
-        String patch_getKey();
+        String patch_mediaSort_getKey();
     }
 
     /**
@@ -299,7 +299,7 @@ public final class MediaSortExtension {
         }
         try {
             FilterValuesAccess fv = (FilterValuesAccess) filterValues;
-            String pane = fv.patch_getPane();
+            String pane = fv.patch_mediaSort_getPane();
             MediaType selected = getSelected(controller);
             if (PANE_MEDIA.equals(pane)) {
                 recordQuerySelection(fv, selected);
@@ -313,12 +313,12 @@ public final class MediaSortExtension {
                 }
             }
 
-            List<?> currentPostTypes = fv.patch_getPostTypes();
+            List<?> currentPostTypes = fv.patch_mediaSort_getPostTypes();
             if (desiredPostTypes == null && (currentPostTypes == null || currentPostTypes.isEmpty())) {
                 return filterValues;
             }
 
-            Object updated = fv.patch_withPostTypes(desiredPostTypes);
+            Object updated = fv.patch_mediaSort_withPostTypes(desiredPostTypes);
             if (updated != null) {
                 controllerSetValues(controller, updated);
                 return updated;
@@ -344,14 +344,14 @@ public final class MediaSortExtension {
                 return responseMetadata;
             }
             FilterValuesAccess fv = (FilterValuesAccess) filterValues;
-            if (!PANE_MEDIA.equals(fv.patch_getPane())) {
+            if (!PANE_MEDIA.equals(fv.patch_mediaSort_getPane())) {
                 return responseMetadata;
             }
 
             MediaType selected = getSelected(controller);
             recordQuerySelection(fv, selected);
             ResponseMetadataAccess metadata = (ResponseMetadataAccess) responseMetadata;
-            Object localModifiersObj = metadata.patch_getLocalModifiers();
+            Object localModifiersObj = metadata.patch_mediaSort_getLocalModifiers();
 
             List<Object> existing = new ArrayList<>();
             Object sampleTelemetry = null;
@@ -378,7 +378,7 @@ public final class MediaSortExtension {
                 return responseMetadata;
             }
 
-            Object cloned = metadata.patch_withLocalModifiers(immutableLocalModifiers);
+            Object cloned = metadata.patch_mediaSort_withLocalModifiers(immutableLocalModifiers);
             return cloned != null ? cloned : responseMetadata;
         } catch (Throwable ex) {
             Logger.printException(() -> "onEmitResponseMetadata failure", ex);
@@ -424,7 +424,7 @@ public final class MediaSortExtension {
             Object filterValues = controllerGetValues(controller);
             MediaType selected = getSelected(controller);
             if (!(filterValues instanceof FilterValuesAccess)
-                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_getPane())
+                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_mediaSort_getPane())
                     || selected == MediaType.ALL
                     || !(outcome instanceof OutcomeSuccessAccess)) {
                 EMPTY_PAGE_STATES.remove(continuation);
@@ -432,16 +432,16 @@ public final class MediaSortExtension {
             }
 
             OutcomeSuccessAccess success = (OutcomeSuccessAccess) outcome;
-            Object pageResultObj = success.patch_getValue();
+            Object pageResultObj = success.patch_mediaSort_getValue();
             if (!(pageResultObj instanceof PageResultAccess)) {
                 EMPTY_PAGE_STATES.remove(continuation);
                 return false;
             }
 
             PageResultAccess pageResult = (PageResultAccess) pageResultObj;
-            List<?> feedElements = pageResult.patch_getFeedElements();
+            List<?> feedElements = pageResult.patch_mediaSort_getFeedElements();
             boolean isEmpty = feedElements == null || feedElements.isEmpty();
-            String nextCursor = pageResult.patch_getAfterId();
+            String nextCursor = pageResult.patch_mediaSort_getAfterId();
             boolean hasNextCursor = nextCursor != null && !nextCursor.isEmpty();
 
             EmptyPageFetchState state = EMPTY_PAGE_STATES.get(continuation);
@@ -468,9 +468,9 @@ public final class MediaSortExtension {
                 EMPTY_PAGE_STATES.remove(continuation);
                 if (state.attempts > 0 && state.firstPageResult instanceof PageResultAccess) {
                     PageResultAccess firstPage = (PageResultAccess) state.firstPageResult;
-                    firstPage.patch_setFeedElements(reorderElements(state.accumulatedElements, selected));
-                    firstPage.patch_setAfterId(nextCursor);
-                    success.patch_setValue(firstPage);
+                    firstPage.patch_mediaSort_setFeedElements(reorderElements(state.accumulatedElements, selected));
+                    firstPage.patch_mediaSort_setAfterId(nextCursor);
+                    success.patch_mediaSort_setValue(firstPage);
                 }
                 return false;
             }
@@ -484,11 +484,11 @@ public final class MediaSortExtension {
             String finalCursor = isEmpty ? null : nextCursor;
             if (state.firstPageResult instanceof PageResultAccess && state.firstPageResult != pageResult) {
                 PageResultAccess firstPage = (PageResultAccess) state.firstPageResult;
-                firstPage.patch_setFeedElements(feedElements);
-                firstPage.patch_setAfterId(finalCursor);
-                success.patch_setValue(firstPage);
+                firstPage.patch_mediaSort_setFeedElements(feedElements);
+                firstPage.patch_mediaSort_setAfterId(finalCursor);
+                success.patch_mediaSort_setValue(firstPage);
             } else if (isEmpty && hasNextCursor) {
-                pageResult.patch_setAfterId(null);
+                pageResult.patch_mediaSort_setAfterId(null);
             }
         } catch (Throwable ex) {
             Logger.printException(() -> "shouldFetchNextPageForEmptyFilter failure", ex);
@@ -508,13 +508,13 @@ public final class MediaSortExtension {
         }
         try {
             OnDropdownItemClickedEventAccess clickEvent = (OnDropdownItemClickedEventAccess) event;
-            if (!MODIFIER_ID.equals(clickEvent.patch_getModifierId())) {
+            if (!MODIFIER_ID.equals(clickEvent.patch_mediaSort_getModifierId())) {
                 return false;
             }
 
-            MediaType newSelection = MediaType.fromBehaviorId(clickEvent.patch_getBehaviorId());
+            MediaType newSelection = MediaType.fromBehaviorId(clickEvent.patch_mediaSort_getBehaviorId());
             ViewModelAccess vm = (ViewModelAccess) viewModel;
-            Object controller = vm.patch_getController();
+            Object controller = vm.patch_mediaSort_getController();
             if (controller != null) {
                 CONTROLLER_SELECTION.put(controller, newSelection);
 
@@ -534,7 +534,7 @@ public final class MediaSortExtension {
                 }
             }
 
-            vm.patch_reload();
+            vm.patch_mediaSort_reload();
             return true;
         } catch (Throwable ex) {
             Logger.printException(() -> "handleModifierEvent failure", ex);
@@ -551,13 +551,13 @@ public final class MediaSortExtension {
             return;
         }
         try {
-            Object controller = ((PagingDataSourceAccess) dataSource).patch_getController();
+            Object controller = ((PagingDataSourceAccess) dataSource).patch_mediaSort_getController();
             if (controller == null) {
                 return;
             }
             Object filterValues = controllerGetValues(controller);
             if (!(filterValues instanceof FilterValuesAccess)
-                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_getPane())) {
+                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_mediaSort_getPane())) {
                 return;
             }
             MediaType selected = getSelected(controller);
@@ -613,7 +613,7 @@ public final class MediaSortExtension {
             return false;
         }
         try {
-            Object post = ((MediaElementAccess) element).patch_getPost();
+            Object post = ((MediaElementAccess) element).patch_mediaSort_getPost();
             return post instanceof MediaSourceAccess
                     && classifyMedia((MediaSourceAccess) post) == selected;
         } catch (Throwable ex) {
@@ -639,12 +639,12 @@ public final class MediaSortExtension {
             return originalCopy;
         }
         try {
-            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_getFilterValues();
+            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_mediaSort_getFilterValues();
             if (!(filterValues instanceof FilterValuesAccess)) {
                 return originalCopy;
             }
             FilterValuesAccess fv = (FilterValuesAccess) filterValues;
-            if (!PANE_MEDIA.equals(fv.patch_getPane())) {
+            if (!PANE_MEDIA.equals(fv.patch_mediaSort_getPane())) {
                 return originalCopy;
             }
             MediaType selected = getSelectionForFilterValues(fv);
@@ -656,7 +656,7 @@ public final class MediaSortExtension {
                 if (!(searchPost instanceof SearchPostAccess)) {
                     continue;
                 }
-                Object link = ((SearchPostAccess) searchPost).patch_getLink();
+                Object link = ((SearchPostAccess) searchPost).patch_mediaSort_getLink();
                 if (!(link instanceof MediaSourceAccess)
                         || classifyMedia((MediaSourceAccess) link) == selected) {
                     filtered.add(searchPost);
@@ -684,29 +684,29 @@ public final class MediaSortExtension {
             return false;
         }
         try {
-            Object params = ((FullBleedConfigAccess) fullBleedConfig).patch_getParams();
+            Object params = ((FullBleedConfigAccess) fullBleedConfig).patch_mediaSort_getParams();
             if (!(params instanceof MediaDataSourceParamsAccess)) {
                 return false;
             }
-            String searchKey = ((MediaDataSourceParamsAccess) params).patch_getKey();
+            String searchKey = ((MediaDataSourceParamsAccess) params).patch_mediaSort_getKey();
             if (searchKey == null || searchKey.isEmpty()) {
                 return false;
             }
-            Object cacheHolder = ((SearchMediaDataSourceAccess) dataSource).patch_getCacheHolder();
+            Object cacheHolder = ((SearchMediaDataSourceAccess) dataSource).patch_mediaSort_getCacheHolder();
             if (!(cacheHolder instanceof SearchCacheHolderAccess)) {
                 return false;
             }
-            Map<?, ?> cacheMap = ((SearchCacheHolderAccess) cacheHolder).patch_getCacheMap();
+            Map<?, ?> cacheMap = ((SearchCacheHolderAccess) cacheHolder).patch_mediaSort_getCacheMap();
             Object cachedRequest = cacheMap != null ? cacheMap.get(searchKey) : null;
             if (!(cachedRequest instanceof CachedMediaRequestAccess)) {
                 return false;
             }
-            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_getFilterValues();
+            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_mediaSort_getFilterValues();
             if (!(filterValues instanceof FilterValuesAccess)) {
                 return false;
             }
             FilterValuesAccess fv = (FilterValuesAccess) filterValues;
-            return PANE_MEDIA.equals(fv.patch_getPane())
+            return PANE_MEDIA.equals(fv.patch_mediaSort_getPane())
                     && getSelectionForFilterValues(fv) != MediaType.ALL;
         } catch (Throwable ex) {
             Logger.printException(() -> "shouldKeepSearchDataSource failure", ex);
@@ -723,16 +723,16 @@ public final class MediaSortExtension {
             return MediaType.ALL;
         }
         try {
-            Object gallery = media.patch_getGallery();
-            String url = media.patch_getUrl();
-            boolean isVideo = media.patch_isVideo();
-            String postHint = media.patch_getPostHint();
-            Object preview = media.patch_getPreview();
-            Object linkMedia = media.patch_getMedia();
+            Object gallery = media.patch_mediaSort_getGallery();
+            String url = media.patch_mediaSort_getUrl();
+            boolean isVideo = media.patch_mediaSort_isVideo();
+            String postHint = media.patch_mediaSort_getPostHint();
+            Object preview = media.patch_mediaSort_getPreview();
+            Object linkMedia = media.patch_mediaSort_getMedia();
 
             // 1. Albums / Galleries
             if (gallery instanceof PostGalleryAccess) {
-                List<?> items = ((PostGalleryAccess) gallery).patch_getItems();
+                List<?> items = ((PostGalleryAccess) gallery).patch_mediaSort_getItems();
                 if (items != null && !items.isEmpty()) {
                     return MediaType.ALBUM;
                 }
@@ -742,16 +742,16 @@ public final class MediaSortExtension {
             }
 
             Object redditVideo = linkMedia instanceof LinkMediaAccess
-                    ? ((LinkMediaAccess) linkMedia).patch_getRedditVideo()
+                    ? ((LinkMediaAccess) linkMedia).patch_mediaSort_getRedditVideo()
                     : null;
             Object redditVideoPreview = preview instanceof PreviewAccess
-                    ? ((PreviewAccess) preview).patch_getRedditVideoPreview()
+                    ? ((PreviewAccess) preview).patch_mediaSort_getRedditVideoPreview()
                     : null;
 
             // 2. GIFs (check before Video so Reddit isGif=true & .gif/.gifv classify as GIF)
-            if ((redditVideo instanceof RedditVideoAccess && ((RedditVideoAccess) redditVideo).patch_isGif())
+            if ((redditVideo instanceof RedditVideoAccess && ((RedditVideoAccess) redditVideo).patch_mediaSort_isGif())
                     || (redditVideoPreview instanceof RedditVideoAccess
-                    && ((RedditVideoAccess) redditVideoPreview).patch_isGif())
+                    && ((RedditVideoAccess) redditVideoPreview).patch_mediaSort_isGif())
                     || hasPathExtension(url, ".gif", ".gifv")
                     || previewHasVariant(preview, true)) {
                 return MediaType.GIF;
@@ -784,7 +784,7 @@ public final class MediaSortExtension {
         if (!(preview instanceof PreviewAccess)) {
             return false;
         }
-        List<?> images = ((PreviewAccess) preview).patch_getImages();
+        List<?> images = ((PreviewAccess) preview).patch_mediaSort_getImages();
         if (images == null || images.isEmpty()) {
             return false;
         }
@@ -792,12 +792,12 @@ public final class MediaSortExtension {
         if (!(firstImage instanceof PreviewImageAccess)) {
             return false;
         }
-        Object variants = ((PreviewImageAccess) firstImage).patch_getVariants();
+        Object variants = ((PreviewImageAccess) firstImage).patch_mediaSort_getVariants();
         if (!(variants instanceof VariantsAccess)) {
             return false;
         }
         VariantsAccess v = (VariantsAccess) variants;
-        return (gif ? v.patch_getGif() : v.patch_getMp4()) != null;
+        return (gif ? v.patch_mediaSort_getGif() : v.patch_mediaSort_getMp4()) != null;
     }
 
     private static void recordQuerySelection(FilterValuesAccess filterValues, MediaType selected) {
@@ -823,11 +823,11 @@ public final class MediaSortExtension {
             return null;
         }
         try {
-            Object queryObj = filterValues.patch_getQuery();
+            Object queryObj = filterValues.patch_mediaSort_getQuery();
             if (!(queryObj instanceof QueryAccess)) {
                 return null;
             }
-            String queryText = ((QueryAccess) queryObj).patch_getQuery();
+            String queryText = ((QueryAccess) queryObj).patch_mediaSort_getQuery();
             return queryText != null ? queryText.toLowerCase(Locale.ROOT) : null;
         } catch (Throwable ex) {
             Logger.printException(() -> "extractQuerySelectionKey failure", ex);
@@ -869,17 +869,17 @@ public final class MediaSortExtension {
             Object navType = resolveReplaceNavigationType();
             Object telemetry = sampleTelemetry != null
                     ? sampleTelemetry
-                    : factory.patch_createFallbackTelemetry();
+                    : factory.patch_mediaSort_createFallbackTelemetry();
 
             List<Object> options = new ArrayList<>();
             List<Object> behaviors = new ArrayList<>();
             for (MediaType type : MediaType.values()) {
-                options.add(factory.patch_createDropdownOption(
+                options.add(factory.patch_mediaSort_createDropdownOption(
                         type.optionTitle,
                         type.optionSubtitle,
                         type == selected
                 ));
-                behaviors.add(factory.patch_createFilterBehavior(
+                behaviors.add(factory.patch_mediaSort_createFilterBehavior(
                         type.id,
                         PANE_MEDIA,
                         navType,
@@ -887,14 +887,14 @@ public final class MediaSortExtension {
                 ));
             }
 
-            Object presentation = factory.patch_createDropdownPresentation(
+            Object presentation = factory.patch_mediaSort_createDropdownPresentation(
                     MODIFIER_ID,
                     "Media type",
                     options,
                     selected.chipLabel,
                     selected != MediaType.ALL
             );
-            return factory.patch_createSearchDropdown(MODIFIER_ID, presentation, behaviors);
+            return factory.patch_mediaSort_createSearchDropdown(MODIFIER_ID, presentation, behaviors);
         } catch (Throwable ex) {
             Logger.printException(() -> "createSyntheticDropdown failure", ex);
             return null;
@@ -909,7 +909,7 @@ public final class MediaSortExtension {
             }
             Object firstBehavior = behaviors.get(0);
             return firstBehavior instanceof FilterBehaviorAccess
-                    ? ((FilterBehaviorAccess) firstBehavior).patch_getTelemetry()
+                    ? ((FilterBehaviorAccess) firstBehavior).patch_mediaSort_getTelemetry()
                     : null;
         } catch (Throwable ex) {
             Logger.printException(() -> "extractTelemetry failure", ex);
