@@ -19,10 +19,6 @@ public final class Logger {
     private Logger() {
     }
 
-    public static void printException(LogMessage messageFunction) {
-        printException(messageFunction, null);
-    }
-
     public static void printException(LogMessage messageFunction, Throwable ex) {
         String message;
         try {
