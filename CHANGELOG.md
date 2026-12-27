@@ -1,3 +1,9 @@
+## [1.0.4-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.3...v1.0.4-dev.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* preserve full-screen media filter on empty-query subreddit searches ([c45f7f8](https://github.com/sickduck60/morphe-reddit-sort/commit/c45f7f8bf35f4d6e053e34f913df7c8b720035ad))
+
 ## [1.0.3](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2...v1.0.3) (2026-12-27)
 
 ### 🐛 Bug Fixes
