@@ -115,9 +115,12 @@ internal object CombinedSearchResultsEventCollectorFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/Object;", "L"),
     filters = listOf(
         methodCall(
-            definingClass = "Lcom/reddit/search/dynamicmodifiers/a;",
+            definingClass = "Lcom/reddit/domain/model/search/Query;",
+            name = "getSubredditNsfw",
             opcode = Opcode.INVOKE_VIRTUAL,
         ),
+        string("nsfw"),
+        string("safe_search"),
     ),
 )
 

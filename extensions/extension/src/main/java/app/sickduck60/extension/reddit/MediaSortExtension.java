@@ -327,7 +327,7 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Hooked right before Lewc0.j(ResponseMetadata) in SingleContentSearchPagingDataSource.h.
+     * Hooked right before FilterController updates ResponseMetadata in SingleContentSearchPagingDataSource.
      * Injects (or refreshes) the synthetic "Media type" SearchDropdown into localModifiers when
      * pane == "media".
      */
@@ -401,7 +401,7 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Hooked right after getDynamicComponentsPage returns in SingleContentSearchPagingDataSource.h.
+     * Hooked right after getDynamicComponentsPage returns in SingleContentSearchPagingDataSource.getPagedData.
      * On the Media tab with an active MediaType filter/sort:
      * - Filter mode: fetches subsequent pages when filtering empties the current page while a
      *   nextCursor exists (up to MAX_EMPTY_PAGE_FETCHES extra pages) so Paging3 never stalls.
@@ -513,8 +513,8 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Hooked inside com/reddit/search/combined/ui/g.emit when event is Loa9 (dropdown option
-     * clicked). Returns true if the event belongs to our synthetic Media Type modifier.
+     * Hooked inside CombinedSearchResults event collector when a dropdown option is clicked.
+     * Returns true if the event belongs to our synthetic Media Type modifier.
      */
     public static boolean handleModifierEvent(Object viewModel, Object event) {
         if (viewModel == null || event == null) {
@@ -565,7 +565,7 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Hooked inside SingleContentSearchPagingDataSource.o after building SearchDynamicMediaElement
+     * Hooked inside SingleContentSearchPagingDataSource after building SearchDynamicMediaElement
      * items from SearchGridComponent. Applies Filter or Reorder based on the user's mode.
      */
     public static void processMediaItems(Object dataSource, List<Object> items) {
