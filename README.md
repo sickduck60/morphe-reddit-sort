@@ -15,7 +15,7 @@ Adds a **Media type** dropdown chip next to **Relevance** and **Time Range** in 
   - **Albums**: Gallery and multi-image posts (`PostGallery`).
   - **Images**: Single static image posts.
 - **Patch Option (`sortMode`)**:
-  - **`filter` (default, recommended)**: Filters search grid items client-side so only matching media posts appear, scanning past empty filtered pages automatically.
+  - **`filter` (default, recommended)**: Sets server-side `post_types` filtering and filters both the **Search -> Media** grid and **full-screen horizontal swipe viewer** client-side (covering global search and subreddit searches without keywords, preventing fallback to unfiltered recommended posts, and scanning past empty filtered pages automatically).
   - **`reorder` *(deprecated)***: Moves matching media posts to the top while preserving non-matching results below. Deprecated because Reddit's Media tab ranks video posts heavily, leaving non-matching posts visible right beneath top matches.
 
 ### How to use these patches
@@ -26,7 +26,7 @@ Click the button below, or manually add this repo URL to Morphe Manager: `https:
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-*(Enable **pre-releases** in Morphe Manager patch sources to receive `dev` branch builds before they are merged to `main`.)*
+*(Works standalone or alongside official **Morphe Patches** in Morphe Manager. Enable **pre-releases** in Morphe Manager patch sources to receive `dev` branch builds before they are merged to `main`.)*
 
 ## 🩹 Patches list
 
