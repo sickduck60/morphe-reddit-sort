@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-27T15:26:31",
-  "description": "## [1.0.3](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2...v1.0.3) (2026-12-27)\n\n### 🐛 Bug Fixes\n\n* namespace patch interface methods to prevent collisions with Morphe Patches ([9a89f43](https://github.com/sickduck60/morphe-reddit-sort/commit/9a89f43077aa1dc9ab1db56fb51a44d39cb4fe90))",
-  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.3/patches-1.0.3.mpp",
+  "created_at": "2026-12-27T15:52:29",
+  "description": "## [1.0.4-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.3...v1.0.4-dev.1) (2026-12-27)\n\n### 🐛 Bug Fixes\n\n* preserve full-screen media filter on empty-query subreddit searches ([c45f7f8](https://github.com/sickduck60/morphe-reddit-sort/commit/c45f7f8bf35f4d6e053e34f913df7c8b720035ad))",
+  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.4-dev.1/patches-1.0.4-dev.1.mpp",
   "signature_download_url": "",
-  "version": "1.0.3"
+  "version": "1.0.4-dev.1"
 }
