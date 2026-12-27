@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T17:17:25",
-  "description": "## [1.0.2-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1...v1.0.2-dev.1) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* replace swallowed exceptions with Logger.printException ([be5b3d7](https://github.com/sickduck60/morphe-reddit-sort/commit/be5b3d7e02712576cbbde1527737123fbe7a8304))",
-  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.2-dev.1/patches-1.0.2-dev.1.mpp",
+  "created_at": "2026-12-27T14:26:09",
+  "description": "## [1.0.2-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2-dev.1...v1.0.2-dev.2) (2026-12-27)\n\n### 🐛 Bug Fixes\n\n* filter full-screen media viewer results in filter mode ([71c7444](https://github.com/sickduck60/morphe-reddit-sort/commit/71c744448d3a8172a5be5569155e12c3b96211e9))",
+  "download_url": "https://github.com/sickduck60/morphe-reddit-sort/releases/download/v1.0.2-dev.2/patches-1.0.2-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.0.2-dev.1"
+  "version": "1.0.2-dev.2"
 }
