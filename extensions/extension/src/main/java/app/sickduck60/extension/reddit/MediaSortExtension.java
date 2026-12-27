@@ -401,14 +401,6 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Multi-page empty-filter scanning runs inside getPagedData before this check, so any still-empty
-     * result should show Response.Empty cleanly rather than stalling Paging on an infinite spinner.
-     */
-    public static boolean shouldTreatPageAsNonEmpty(Object controller, String nextCursor) {
-        return false;
-    }
-
-    /**
      * Hooked right after getDynamicComponentsPage returns in SingleContentSearchPagingDataSource.getPagedData.
      * On the Media tab with an active MediaType filter/sort:
      * - Filter mode: fetches subsequent pages when filtering empties the current page while a

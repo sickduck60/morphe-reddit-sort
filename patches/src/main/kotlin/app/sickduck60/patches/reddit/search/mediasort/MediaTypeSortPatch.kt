@@ -264,32 +264,13 @@ val mediaTypeSortPatch = patch(
                 } == true
         }
         if (isEmptyIdx < 0) throw PatchException("Missing List.isEmpty check in getPagedData")
-        val emptyMoveIdx = isEmptyIdx + 1
-        val isEmptyReg = (pagedDataInsns[emptyMoveIdx] as OneRegisterInstruction).registerA
         val searchResultIgetIdx = (isEmptyIdx - 1 downTo 0).firstOrNull { idx ->
             val insn = pagedDataInsns[idx]
             insn.opcode == Opcode.IGET_OBJECT &&
                 ((insn as ReferenceInstruction).reference as FieldReference).type == "Ljava/util/List;"
         } ?: throw PatchException("Missing search result list iget-object before isEmpty")
-        val searchResultIget = pagedDataInsns[searchResultIgetIdx] as TwoRegisterInstruction
-        val searchResultIgetRef = (searchResultIget as ReferenceInstruction).reference as FieldReference
-        var searchResultObjReg = searchResultIget.registerB
-        if (searchResultObjReg == isEmptyReg) {
-            for (k in (searchResultIgetIdx - 1) downTo maxOf(0, searchResultIgetIdx - 4)) {
-                val prev = pagedDataInsns[k]
-                if ((prev.opcode == Opcode.MOVE_OBJECT || prev.opcode == Opcode.MOVE_OBJECT_FROM16) &&
-                    (prev as TwoRegisterInstruction).registerA == searchResultObjReg
-                ) {
-                    searchResultObjReg = prev.registerB
-                    break
-                }
-            }
-        }
-        if (searchResultObjReg == isEmptyReg) {
-            throw PatchException("Search result object register would be clobbered by isEmpty result")
-        }
-        val searchResultPair = Pair(searchResultObjReg, searchResultIgetRef.definingClass)
-        val searchResultClass = classDefBy(searchResultPair.second)
+        val searchResultIgetRef = (pagedDataInsns[searchResultIgetIdx] as ReferenceInstruction).reference as FieldReference
+        val searchResultClass = classDefBy(searchResultIgetRef.definingClass)
         val pageResultFeedElementsField = searchResultIgetRef
         val nextCursorField = searchResultClass.instanceFields.firstOrNull { f ->
             f.type == "Ljava/lang/String;"
@@ -994,21 +975,6 @@ val mediaTypeSortPatch = patch(
             invoke-static { v$emitCtrlReg, v$emitMetaReg }, $EXTENSION_CLASS->onEmitResponseMetadata(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v$emitMetaReg
             check-cast v$emitMetaReg, ${metadataClass.type}
-            """.trimIndent(),
-        )
-
-        // Hook B (in getPagedData): prevent premature Response.Empty when filtered page 1 is empty but nextCursor != null
-        pagedDataMethod.addInstructions(
-            emptyMoveIdx + 1,
-            """
-            if-eqz v$isEmptyReg, :morphe_keep_empty_flag
-            move-object v$isEmptyReg, v${searchResultPair.first}
-            check-cast v$isEmptyReg, ${searchResultClass.type}
-            iget-object v$isEmptyReg, v$isEmptyReg, ${searchResultClass.type}->${nextCursorField.name}:Ljava/lang/String;
-            invoke-static { v$emitCtrlReg, v$isEmptyReg }, $EXTENSION_CLASS->shouldTreatPageAsNonEmpty(Ljava/lang/Object;Ljava/lang/String;)Z
-            move-result v$isEmptyReg
-            xor-int/lit8 v$isEmptyReg, v$isEmptyReg, 0x1
-            :morphe_keep_empty_flag
             """.trimIndent(),
         )
 
