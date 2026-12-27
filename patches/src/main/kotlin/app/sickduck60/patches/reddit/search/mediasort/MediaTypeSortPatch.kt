@@ -11,6 +11,7 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
+import app.morphe.patcher.util.addPatchInterface
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.sickduck60.patches.shared.COMPATIBILITY_REDDIT
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -28,7 +29,31 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private const val EXTENSION_CLASS = "Lapp/sickduck60/extension/reddit/MediaSortExtension;"
+private const val EXTENSION_PREFIX = "Lapp/sickduck60/extension/reddit/MediaSortExtension"
+private const val EXTENSION_CLASS = "$EXTENSION_PREFIX;"
+private const val FILTER_VALUES_INTERFACE = "$EXTENSION_PREFIX\$FilterValuesAccess;"
+private const val QUERY_INTERFACE = "$EXTENSION_PREFIX\$QueryAccess;"
+private const val RESPONSE_METADATA_INTERFACE = "$EXTENSION_PREFIX\$ResponseMetadataAccess;"
+private const val DROPDOWN_EVENT_INTERFACE = "$EXTENSION_PREFIX\$OnDropdownItemClickedEventAccess;"
+private const val FILTER_BEHAVIOR_INTERFACE = "$EXTENSION_PREFIX\$FilterBehaviorAccess;"
+private const val VIEW_MODEL_INTERFACE = "$EXTENSION_PREFIX\$ViewModelAccess;"
+private const val PAGING_DATA_SOURCE_INTERFACE = "$EXTENSION_PREFIX\$PagingDataSourceAccess;"
+private const val OUTCOME_SUCCESS_INTERFACE = "$EXTENSION_PREFIX\$OutcomeSuccessAccess;"
+private const val PAGE_RESULT_INTERFACE = "$EXTENSION_PREFIX\$PageResultAccess;"
+private const val MEDIA_ELEMENT_INTERFACE = "$EXTENSION_PREFIX\$MediaElementAccess;"
+private const val MEDIA_SOURCE_INTERFACE = "$EXTENSION_PREFIX\$MediaSourceAccess;"
+private const val SEARCH_POST_INTERFACE = "$EXTENSION_PREFIX\$SearchPostAccess;"
+private const val POST_GALLERY_INTERFACE = "$EXTENSION_PREFIX\$PostGalleryAccess;"
+private const val PREVIEW_INTERFACE = "$EXTENSION_PREFIX\$PreviewAccess;"
+private const val PREVIEW_IMAGE_INTERFACE = "$EXTENSION_PREFIX\$PreviewImageAccess;"
+private const val VARIANTS_INTERFACE = "$EXTENSION_PREFIX\$VariantsAccess;"
+private const val LINK_MEDIA_INTERFACE = "$EXTENSION_PREFIX\$LinkMediaAccess;"
+private const val REDDIT_VIDEO_INTERFACE = "$EXTENSION_PREFIX\$RedditVideoAccess;"
+private const val CACHED_REQUEST_INTERFACE = "$EXTENSION_PREFIX\$CachedMediaRequestAccess;"
+private const val SEARCH_MEDIA_DS_INTERFACE = "$EXTENSION_PREFIX\$SearchMediaDataSourceAccess;"
+private const val SEARCH_CACHE_HOLDER_INTERFACE = "$EXTENSION_PREFIX\$SearchCacheHolderAccess;"
+private const val FULL_BLEED_CONFIG_INTERFACE = "$EXTENSION_PREFIX\$FullBleedConfigAccess;"
+private const val PARAMS_INTERFACE = "$EXTENSION_PREFIX\$MediaDataSourceParamsAccess;"
 
 @Suppress("unused")
 val mediaTypeSortPatch = patch(
@@ -55,6 +80,9 @@ val mediaTypeSortPatch = patch(
 
         // 1. Resolve domain models via stable toString()/constructor fingerprints.
         val searchDropdownClass = SearchDropdownToStringFingerprint.originalClassDef
+        val searchDropdownInit = searchDropdownClass.methods.firstOrNull { m ->
+            m.name == "<init>" && m.parameters.size == 3
+        } ?: throw PatchException("Missing 3-arg constructor on SearchDropdown")
         val searchDropdownBaseClassName = searchDropdownClass.superclass
             ?: throw PatchException("Missing superclass on SearchDropdown")
 
@@ -68,7 +96,11 @@ val mediaTypeSortPatch = patch(
         }?.name ?: throw PatchException("Missing id getter on modifier base class")
 
         val dropdownPresentationClass = DropdownPresentationInitFingerprint.originalClassDef
+        val dropdownPresentationInit = DropdownPresentationInitFingerprint.originalMethod
         val dropdownOptionClassName = findDropdownOptionClassName(dropdownPresentationClass.type)
+        val dropdownOptionInit = classDefBy(dropdownOptionClassName).methods.firstOrNull { m ->
+            m.name == "<init>" && m.parameters.size == 3
+        } ?: throw PatchException("Missing 3-arg constructor on DropdownOption")
 
         val behaviorClass = SearchFilterBehaviorToStringFingerprint.originalClassDef
         val behaviorInit = behaviorClass.methods.firstOrNull { m ->
@@ -78,13 +110,16 @@ val mediaTypeSortPatch = patch(
         val telemetryClassName = behaviorInit.parameterTypes[7].toString()
         val behaviorTelemetryField = behaviorClass.instanceFields.firstOrNull { f ->
             f.type == telemetryClassName
-        }?.name ?: throw PatchException("Missing telemetry field on SearchFilterBehavior")
+        } ?: throw PatchException("Missing telemetry field on SearchFilterBehavior")
 
         val telemetryClass = classDefBy(telemetryClassName)
         val telemetrySingleArgInit = telemetryClass.methods.firstOrNull { m ->
             m.name == "<init>" && m.parameters.size == 1
         } ?: throw PatchException("Missing 1-arg constructor on telemetry class")
         val trackingContextClassName = telemetrySingleArgInit.parameterTypes[0].toString()
+        val trackingContextTwoArgInit = classDefBy(trackingContextClassName).methods.firstOrNull { m ->
+            m.name == "<init>" && m.parameters.size == 2
+        } ?: throw PatchException("Missing 2-arg constructor on tracking context class")
 
         // 2. Resolve OnDropdownItemClickedEvent fields in exact IGET_OBJECT order from its toString().
         val eventClass = OnDropdownItemClickedEventToStringFingerprint.originalClassDef
@@ -107,33 +142,33 @@ val mediaTypeSortPatch = patch(
         val metadataFullInit = metadataClass.methods.firstOrNull { m ->
             m.name == "<init>" && m.parameters.size == 10
         } ?: throw PatchException("Missing 10-arg constructor on ResponseMetadata")
-        val metadataFieldOrder = extractConstructorFieldOrder(metadataFullInit, 10)
+        val metadataConstructorFields = extractConstructorFields(metadataFullInit, 10)
 
         // 4. Resolve FilterValues fields and 9-arg constructor field order.
         val filterValuesClass = classDefBy("Lcom/reddit/search/domain/model/FilterValues;")
         val filterValuesFullInit = filterValuesClass.methods.firstOrNull { m ->
             m.name == "<init>" && m.parameters.size == 9
         } ?: throw PatchException("Missing 9-arg constructor on FilterValues")
-        val filterValuesFieldOrder = extractConstructorFieldOrder(filterValuesFullInit, 9)
+        val filterValuesConstructorFields = extractConstructorFields(filterValuesFullInit, 9)
 
         val filterValuesPostTypesField = findFieldBeforeString(
             FilterValuesRemoteFingerprint.originalMethod,
             "Lcom/reddit/search/domain/model/FilterValues;",
             "Ljava/util/List;",
             "post_types",
-        ) ?: filterValuesFieldOrder.split(",").getOrNull(4)
+        ) ?: filterValuesConstructorFields.getOrNull(4)
             ?: throw PatchException("Missing postTypes field on FilterValues")
 
         val filterValuesQueryField = filterValuesClass.instanceFields.firstOrNull { f ->
             f.type == "Lcom/reddit/domain/model/search/Query;"
-        }?.name ?: throw PatchException("Missing query field on FilterValues")
+        } ?: throw PatchException("Missing query field on FilterValues")
 
         val vmStateMethod = CombinedSearchResultsViewModelStateFingerprint.method
         val filterValuesPaneField = findFieldOnClassInMethod(
             vmStateMethod,
             "Lcom/reddit/search/domain/model/FilterValues;",
             "Ljava/lang/String;",
-        ) ?: filterValuesFieldOrder.split(",").getOrNull(6)
+        ) ?: filterValuesConstructorFields.getOrNull(6)
             ?: throw PatchException("Missing pane field on FilterValues")
 
         // 5. Resolve CombinedSearchResultsViewModel controller field and reload method.
@@ -144,8 +179,7 @@ val mediaTypeSortPatch = patch(
         ) ?: throw PatchException("Missing FilterController field on CombinedSearchResultsViewModel")
 
         val vmClass = classDefBy("Lcom/reddit/search/combined/ui/CombinedSearchResultsViewModel;")
-        val vmControllerType = vmClass.instanceFields.first { f -> f.name == vmControllerField }.type
-        val vmControllerClass = classDefBy(vmControllerType)
+        val vmControllerClass = classDefBy(vmControllerField.type)
 
         val controllerGetValuesMethod = vmControllerClass.methods.firstOrNull { m ->
             m.parameters.isEmpty() && m.returnType == "Lcom/reddit/search/domain/model/FilterValues;"
@@ -157,9 +191,9 @@ val mediaTypeSortPatch = patch(
                 m.returnType == "V"
         }?.name ?: throw PatchException("Missing setFilterValues method on FilterController")
 
-        val controllerGetMetadataFlowMethod = vmControllerClass.methods.firstOrNull { m ->
+        val controllerGetMetadataFlowMethodRef = vmControllerClass.methods.firstOrNull { m ->
             m.parameters.isEmpty() && m.returnType.contains("kotlinx/coroutines/flow/")
-        }?.name ?: throw PatchException("Missing metadata StateFlow getter on FilterController")
+        } ?: throw PatchException("Missing metadata StateFlow getter on FilterController")
 
         val controllerSetMetadataMethod = vmControllerClass.methods.firstOrNull { m ->
             m.parameters.size == 1 &&
@@ -170,26 +204,26 @@ val mediaTypeSortPatch = patch(
         // 6. Resolve SearchPostInfo media getters via media classifier calls.
         val postInfoClass = SearchPostInfoToStringFingerprint.originalClassDef
         val gifCheckMethod = MediaClassifierGifCheckFingerprint.originalMethod
-        val (postIsVideoGetter, postUrlGetter, postHintGetter) = resolvePostMediaGetters(
-            postInfoType = postInfoClass.type,
+        val (postIsVideoMethod, postUrlMethod, postHintMethod) = resolvePostMediaGetters(
+            postInfoClass = postInfoClass,
             gifCheckMethod = gifCheckMethod,
         )
-        val postPreviewGetter = postInfoClass.methods.firstOrNull { m ->
+        val postPreviewMethod = postInfoClass.methods.firstOrNull { m ->
             m.parameters.isEmpty() && m.returnType == "Lcom/reddit/domain/model/Preview;"
-        }?.name ?: throw PatchException("Missing Preview getter on SearchPostInfo")
-        val postLinkMediaGetter = postInfoClass.methods.firstOrNull { m ->
+        } ?: throw PatchException("Missing Preview getter on SearchPostInfo")
+        val postLinkMediaMethod = postInfoClass.methods.firstOrNull { m ->
             m.parameters.isEmpty() && m.returnType == "Lcom/reddit/domain/model/LinkMedia;"
-        }?.name ?: throw PatchException("Missing LinkMedia getter on SearchPostInfo")
-        val postGalleryGetter = postInfoClass.methods.firstOrNull { m ->
+        } ?: throw PatchException("Missing LinkMedia getter on SearchPostInfo")
+        val postGalleryMethod = postInfoClass.methods.firstOrNull { m ->
             m.parameters.isEmpty() && m.returnType == "Lcom/reddit/domain/model/PostGallery;"
-        }?.name ?: throw PatchException("Missing PostGallery getter on SearchPostInfo")
+        } ?: throw PatchException("Missing PostGallery getter on SearchPostInfo")
 
         // 7. Locate SingleContentSearchPagingDataSource (getPagedData & mapDynamicComponentsElements).
         val pagedDataMethod = SingleContentSearchPagedDataFingerprint.method
         val dataSourceClass = SingleContentSearchPagedDataFingerprint.originalClassDef
         val dataSourceControllerField = dataSourceClass.instanceFields.firstOrNull { f ->
             f.type == vmControllerClass.type
-        }?.name ?: throw PatchException("Missing controller field on SingleContentSearchPagingDataSource")
+        } ?: throw PatchException("Missing controller field on SingleContentSearchPagingDataSource")
 
         val pagedDataInsns = pagedDataMethod.instructions.toList()
 
@@ -241,7 +275,6 @@ val mediaTypeSortPatch = patch(
         val searchResultIgetRef = (searchResultIget as ReferenceInstruction).reference as FieldReference
         var searchResultObjReg = searchResultIget.registerB
         if (searchResultObjReg == isEmptyReg) {
-            // Look backwards through check-cast / move-object to find the preserved register (not clobbered by isEmpty).
             for (k in (searchResultIgetIdx - 1) downTo maxOf(0, searchResultIgetIdx - 4)) {
                 val prev = pagedDataInsns[k]
                 if ((prev.opcode == Opcode.MOVE_OBJECT || prev.opcode == Opcode.MOVE_OBJECT_FROM16) &&
@@ -257,10 +290,10 @@ val mediaTypeSortPatch = patch(
         }
         val searchResultPair = Pair(searchResultObjReg, searchResultIgetRef.definingClass)
         val searchResultClass = classDefBy(searchResultPair.second)
-        val pageResultFeedElementsField = searchResultIgetRef.name
+        val pageResultFeedElementsField = searchResultIgetRef
         val nextCursorField = searchResultClass.instanceFields.firstOrNull { f ->
             f.type == "Ljava/lang/String;"
-        }?.name ?: throw PatchException("Missing nextCursor field on search response class")
+        } ?: throw PatchException("Missing nextCursor field on search response class")
 
         // Resolve multi-page empty-filter retry loop site inside getPagedData (Hook B0).
         val thisParamReg = (pagedDataInsns[0] as TwoRegisterInstruction).registerB
@@ -337,7 +370,7 @@ val mediaTypeSortPatch = patch(
         val outcomeSuccessClass = classDefBy(outcomeSuccessType)
         val outcomeSuccessValueField = outcomeSuccessClass.instanceFields.firstOrNull { f ->
             f.type == "Ljava/lang/Object;"
-        }?.name ?: throw PatchException("Missing value field on outcome Success wrapper")
+        } ?: throw PatchException("Missing value field on outcome Success wrapper")
 
         // Resolve mapDynamicComponentsElements on SingleContentSearchPagingDataSource.
         val mapElementsMethod = mutableClassDefBy(dataSourceClass.type).methods.firstOrNull { method ->
@@ -367,7 +400,7 @@ val mediaTypeSortPatch = patch(
         val mediaElementClass = classDefBy(mediaElementClassName)
         val mediaElementPostField = mediaElementClass.instanceFields.firstOrNull { f ->
             f.type == postInfoClass.type
-        }?.name ?: throw PatchException("Missing post field on SearchDynamicMediaElement")
+        } ?: throw PatchException("Missing post field on SearchDynamicMediaElement")
 
         val addAllIdx = mapInsns.drop(mediaElementInitIdx).indexOfFirst { insn ->
             insn.opcode == Opcode.INVOKE_INTERFACE &&
@@ -424,7 +457,7 @@ val mediaTypeSortPatch = patch(
                 (method.implementation?.instructions?.count { insn ->
                     insn.opcode == Opcode.INVOKE_INTERFACE
                 } ?: 0) == 2
-        }?.name ?: throw PatchException("Missing reload() method on CombinedSearchResultsViewModel")
+        } ?: throw PatchException("Missing reload() method on CombinedSearchResultsViewModel")
 
         val collectorViewModelField = classDefBy(collectorMethod.definingClass).instanceFields.firstOrNull { f ->
             f.type == "Lcom/reddit/search/combined/ui/CombinedSearchResultsViewModel;"
@@ -450,7 +483,7 @@ val mediaTypeSortPatch = patch(
             ((smInitInsns[smCheckCastIdx] as ReferenceInstruction).reference as TypeReference).type
         val cachedRequestFilterValuesField = classDefBy(cachedRequestType).instanceFields.firstOrNull { f ->
             f.type == "Lcom/reddit/search/domain/model/FilterValues;"
-        }?.name ?: throw PatchException("Missing FilterValues field on CachedMediaRequest")
+        } ?: throw PatchException("Missing FilterValues field on CachedMediaRequest")
         val smCacheReg = (smInitInsns[smCheckCastIdx] as OneRegisterInstruction).registerA
         val smListIterIdx = smInitInsns.drop(smCheckCastIdx + 1).indexOfFirst { insn ->
             insn.opcode == Opcode.INVOKE_INTERFACE &&
@@ -503,10 +536,9 @@ val mediaTypeSortPatch = patch(
                 searchMediaInitialMethod.definingClass
         }?.let { (it as ReferenceInstruction).reference as FieldReference }
             ?: throw PatchException("Missing cache holder field in SearchMediaDataSource.getInitial")
-        val smCacheHolderField = smCacheHolderRef.name
         val smCacheMapField = classDefBy(smCacheHolderRef.type).instanceFields.firstOrNull { f ->
             f.type == "Ljava/util/LinkedHashMap;"
-        }?.name ?: throw PatchException("Missing LinkedHashMap cache field on ${smCacheHolderRef.type}")
+        } ?: throw PatchException("Missing LinkedHashMap cache field on ${smCacheHolderRef.type}")
 
         val fbpLoadMoreMethod = FullBleedDataSourceLoadMoreFingerprint.method
         val fbpInsns = fbpLoadMoreMethod.instructions.toList()
@@ -560,59 +592,391 @@ val mediaTypeSortPatch = patch(
         }
         val fullBleedConfigParamsField = classDefBy(fbpConfigFieldRef.type).instanceFields.firstOrNull { f ->
             f.type == "Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;"
-        }?.name ?: throw PatchException("Missing MediaDataSource\$Params field on ${fbpConfigFieldRef.type}")
+        } ?: throw PatchException("Missing MediaDataSource\$Params field on ${fbpConfigFieldRef.type}")
         val fullBleedParamsKeyField = classDefBy("Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;").instanceFields.firstOrNull { f ->
             f.type == "Ljava/lang/String;"
-        }?.name ?: throw PatchException("Missing key String field on MediaDataSource\$Params")
+        } ?: throw PatchException("Missing key String field on MediaDataSource\$Params")
 
-        // 9. Patch MediaSortExtension configuration methods cleanly.
+        // 9. Attach patch-time interfaces & configure minimal MediaSortExtension bridge stubs.
+        mutableClassDefBy(filterValuesClass.type).apply {
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getPane", filterValuesPaneField)
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getPostTypes", filterValuesPostTypesField)
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getQuery", filterValuesQueryField)
+            addPatchInterface(
+                FILTER_VALUES_INTERFACE,
+                "patch_withPostTypes",
+                buildCopyWithReplacedFieldSmali(
+                    classType = filterValuesClass.type,
+                    ctor = filterValuesFullInit,
+                    fields = filterValuesConstructorFields,
+                    replacedFieldName = filterValuesPostTypesField.name,
+                ),
+                listOf("Ljava/util/List;"),
+            )
+        }
+
+        val queryClass = classDefBy("Lcom/reddit/domain/model/search/Query;")
+        mutableClassDefBy(queryClass.type).addPatchInterface(
+            QUERY_INTERFACE,
+            "patch_getQuery",
+            queryClass.findZeroArgMethod("getQuery", "Ljava/lang/String;"),
+        )
+
+        val trackingCtxParams = trackingContextTwoArgInit.parameterTypes.joinToString("")
+        val optionInitParams = dropdownOptionInit.parameterTypes.joinToString("")
+        val presInitParams = dropdownPresentationInit.parameterTypes.joinToString("")
+        val behaviorInitParams = behaviorInit.parameterTypes.joinToString("")
+        val dropdownInitParams = searchDropdownInit.parameterTypes.joinToString("")
+        val dropdownPresentationParamType = searchDropdownInit.parameterTypes[1].toString()
+
+        mutableClassDefBy(metadataClass.type).apply {
+            addPatchInterface(RESPONSE_METADATA_INTERFACE, "patch_getLocalModifiers", metadataLocalModifiersField)
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_withLocalModifiers",
+                buildCopyWithReplacedFieldSmali(
+                    classType = metadataClass.type,
+                    ctor = metadataFullInit,
+                    fields = metadataConstructorFields,
+                    replacedFieldName = metadataLocalModifiersField.name,
+                ),
+                listOf("Ljava/lang/Object;"),
+            )
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_createFallbackTelemetry",
+                """
+                const/4 v0, 0x0
+                new-instance v1, $trackingContextClassName
+                invoke-direct { v1, v0, v0 }, $trackingContextClassName-><init>($trackingCtxParams)V
+                new-instance v2, $telemetryClassName
+                invoke-direct { v2, v1 }, $telemetryClassName-><init>($trackingContextClassName)V
+                return-object v2
+                """.trimIndent(),
+            )
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_createDropdownOption",
+                """
+                new-instance v0, $dropdownOptionClassName
+                invoke-direct { v0, p1, p2, p3 }, $dropdownOptionClassName-><init>($optionInitParams)V
+                return-object v0
+                """.trimIndent(),
+                listOf("Ljava/lang/String;", "Ljava/lang/String;", "Z"),
+            )
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_createDropdownPresentation",
+                """
+                new-instance v0, ${dropdownPresentationClass.type}
+                move-object/from16 v1, p1
+                move-object/from16 v2, p2
+                move-object/from16 v3, p3
+                move-object/from16 v4, p4
+                move/from16 v5, p5
+                invoke-direct/range { v0 .. v5 }, ${dropdownPresentationClass.type}-><init>($presInitParams)V
+                return-object v0
+                """.trimIndent(),
+                listOf("Ljava/lang/String;", "Ljava/lang/String;", "Ljava/util/List;", "Ljava/lang/String;", "Z"),
+            )
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_createFilterBehavior",
+                """
+                new-instance v0, ${behaviorClass.type}
+                move-object/from16 v1, p1
+                move-object/from16 v2, p2
+                new-instance v3, Ljava/util/ArrayList;
+                invoke-direct { v3 }, Ljava/util/ArrayList;-><init>()V
+                const/4 v4, 0x0
+                new-instance v5, Ljava/util/ArrayList;
+                invoke-direct { v5 }, Ljava/util/ArrayList;-><init>()V
+                move-object/from16 v6, p3
+                check-cast v6, $searchNavTypeClass
+                const-string v7, ""
+                move-object/from16 v8, p4
+                check-cast v8, $telemetryClassName
+                const/4 v9, 0x0
+                invoke-direct/range { v0 .. v9 }, ${behaviorClass.type}-><init>($behaviorInitParams)V
+                return-object v0
+                """.trimIndent(),
+                listOf("Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
+            )
+            addPatchInterface(
+                RESPONSE_METADATA_INTERFACE,
+                "patch_createSearchDropdown",
+                """
+                new-instance v0, ${searchDropdownClass.type}
+                check-cast p2, $dropdownPresentationParamType
+                invoke-direct { v0, p1, p2, p3 }, ${searchDropdownClass.type}-><init>($dropdownInitParams)V
+                return-object v0
+                """.trimIndent(),
+                listOf("Ljava/lang/String;", "Ljava/lang/Object;", "Ljava/util/List;"),
+            )
+        }
+
+        mutableClassDefBy(eventClass.type).apply {
+            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_getModifierId", modifierEventIdField)
+            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_getBehaviorId", modifierEventBehaviorIdField)
+        }
+
+        mutableClassDefBy(behaviorClass.type).addPatchInterface(
+            FILTER_BEHAVIOR_INTERFACE,
+            "patch_getTelemetry",
+            behaviorTelemetryField,
+        )
+
+        mutableClassDefBy(vmClass.type).apply {
+            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_getController", vmControllerField)
+            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_reload", vmReloadMethod)
+        }
+
+        mutableClassDefBy(dataSourceClass.type).addPatchInterface(
+            PAGING_DATA_SOURCE_INTERFACE,
+            "patch_getController",
+            dataSourceControllerField,
+        )
+
+        mutableClassDefBy(outcomeSuccessClass.type).apply {
+            addPatchInterface(OUTCOME_SUCCESS_INTERFACE, "patch_getValue", outcomeSuccessValueField)
+            addPatchInterface(
+                OUTCOME_SUCCESS_INTERFACE,
+                "patch_setValue",
+                """
+                iput-object p1, p0, ${outcomeSuccessClass.type}->${outcomeSuccessValueField.name}:${outcomeSuccessValueField.type}
+                return-void
+                """.trimIndent(),
+                listOf("Ljava/lang/Object;"),
+            )
+        }
+
+        mutableClassDefBy(searchResultClass.type).apply {
+            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_getFeedElements", pageResultFeedElementsField)
+            addPatchInterface(
+                PAGE_RESULT_INTERFACE,
+                "patch_setFeedElements",
+                """
+                iput-object p1, p0, ${searchResultClass.type}->${pageResultFeedElementsField.name}:${pageResultFeedElementsField.type}
+                return-void
+                """.trimIndent(),
+                listOf("Ljava/util/List;"),
+            )
+            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_getAfterId", nextCursorField)
+            addPatchInterface(
+                PAGE_RESULT_INTERFACE,
+                "patch_setAfterId",
+                """
+                iput-object p1, p0, ${searchResultClass.type}->${nextCursorField.name}:${nextCursorField.type}
+                return-void
+                """.trimIndent(),
+                listOf("Ljava/lang/String;"),
+            )
+        }
+
+        mutableClassDefBy(mediaElementClass.type).addPatchInterface(
+            MEDIA_ELEMENT_INTERFACE,
+            "patch_getPost",
+            mediaElementPostField,
+        )
+
+        mutableClassDefBy(postInfoClass.type).apply {
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getGallery", postGalleryMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getUrl", postUrlMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_isVideo", postIsVideoMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPostHint", postHintMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPreview", postPreviewMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getMedia", postLinkMediaMethod)
+        }
+
+        val linkClass = classDefBy("Lcom/reddit/domain/model/Link;")
+        mutableClassDefBy(linkClass.type).apply {
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getGallery", linkClass.findZeroArgMethod("getGallery"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getUrl", linkClass.findZeroArgMethod("getUrl", "Ljava/lang/String;"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_isVideo", linkClass.findZeroArgMethod("isVideo", "Z"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPostHint", linkClass.findZeroArgMethod("getPostHint", "Ljava/lang/String;"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPreview", linkClass.findZeroArgMethod("getPreview"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getMedia", linkClass.findZeroArgMethod("getMedia"))
+        }
+
+        val searchPostClass = classDefBy("Lcom/reddit/domain/model/SearchPost;")
+        mutableClassDefBy(searchPostClass.type).addPatchInterface(
+            SEARCH_POST_INTERFACE,
+            "patch_getLink",
+            searchPostClass.findZeroArgMethod("getLink"),
+        )
+
+        val postGalleryClass = classDefBy("Lcom/reddit/domain/model/PostGallery;")
+        mutableClassDefBy(postGalleryClass.type).addPatchInterface(
+            POST_GALLERY_INTERFACE,
+            "patch_getItems",
+            postGalleryClass.findZeroArgMethod("getItems", "Ljava/util/List;"),
+        )
+
+        val previewClass = classDefBy("Lcom/reddit/domain/model/Preview;")
+        mutableClassDefBy(previewClass.type).apply {
+            addPatchInterface(PREVIEW_INTERFACE, "patch_getImages", previewClass.findZeroArgMethod("getImages", "Ljava/util/List;"))
+            addPatchInterface(PREVIEW_INTERFACE, "patch_getRedditVideoPreview", previewClass.findZeroArgMethod("getRedditVideoPreview"))
+        }
+
+        val previewImageClass = classDefBy("Lcom/reddit/domain/model/Image;")
+        mutableClassDefBy(previewImageClass.type).addPatchInterface(
+            PREVIEW_IMAGE_INTERFACE,
+            "patch_getVariants",
+            previewImageClass.findZeroArgMethod("getVariants"),
+        )
+
+        val variantsClass = classDefBy("Lcom/reddit/domain/model/Variants;")
+        mutableClassDefBy(variantsClass.type).apply {
+            addPatchInterface(VARIANTS_INTERFACE, "patch_getGif", variantsClass.findZeroArgMethod("getGif"))
+            addPatchInterface(VARIANTS_INTERFACE, "patch_getMp4", variantsClass.findZeroArgMethod("getMp4"))
+        }
+
+        val linkMediaClass = classDefBy("Lcom/reddit/domain/model/LinkMedia;")
+        mutableClassDefBy(linkMediaClass.type).addPatchInterface(
+            LINK_MEDIA_INTERFACE,
+            "patch_getRedditVideo",
+            linkMediaClass.findZeroArgMethod("getRedditVideo"),
+        )
+
+        val redditVideoClass = classDefBy("Lcom/reddit/domain/model/RedditVideo;")
+        mutableClassDefBy(redditVideoClass.type).addPatchInterface(
+            REDDIT_VIDEO_INTERFACE,
+            "patch_isGif",
+            redditVideoClass.findZeroArgMethod("isGif", "Z"),
+        )
+
+        mutableClassDefBy(cachedRequestType).addPatchInterface(
+            CACHED_REQUEST_INTERFACE,
+            "patch_getFilterValues",
+            cachedRequestFilterValuesField,
+        )
+        mutableClassDefBy(searchMediaInitialMethod.definingClass).addPatchInterface(
+            SEARCH_MEDIA_DS_INTERFACE,
+            "patch_getCacheHolder",
+            smCacheHolderRef,
+        )
+        mutableClassDefBy(smCacheHolderRef.type).addPatchInterface(
+            SEARCH_CACHE_HOLDER_INTERFACE,
+            "patch_getCacheMap",
+            smCacheMapField,
+        )
+        mutableClassDefBy(fbpConfigFieldRef.type).addPatchInterface(
+            FULL_BLEED_CONFIG_INTERFACE,
+            "patch_getParams",
+            fullBleedConfigParamsField,
+        )
+        mutableClassDefBy("Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;").addPatchInterface(
+            PARAMS_INTERFACE,
+            "patch_getKey",
+            fullBleedParamsKeyField,
+        )
+
+        // Patch extension bridge & config stubs (all fit within 0..1 local register v0).
         val extensionClass = mutableClassDefBy(EXTENSION_CLASS)
         patchBooleanConfig(extensionClass, "useReorderMode", useReorder)
-        patchStringConfig(extensionClass, "getSearchDropdownClassName", toJavaName(searchDropdownClass.type))
-        patchStringConfig(extensionClass, "getDropdownPresentationClassName", toJavaName(dropdownPresentationClass.type))
-        patchStringConfig(extensionClass, "getDropdownOptionClassName", toJavaName(dropdownOptionClassName))
-        patchStringConfig(extensionClass, "getFilterBehaviorClassName", toJavaName(behaviorClass.type))
-        patchStringConfig(extensionClass, "getSearchNavigationTypeClassName", toJavaName(searchNavTypeClass))
-        patchStringConfig(extensionClass, "getTelemetryClassName", toJavaName(telemetryClassName))
-        patchStringConfig(extensionClass, "getTrackingContextClassName", toJavaName(trackingContextClassName))
-        patchStringConfig(extensionClass, "getBehaviorTelemetryFieldName", behaviorTelemetryField)
-        patchStringConfig(extensionClass, "getModifierEventIdFieldName", modifierEventIdField)
-        patchStringConfig(extensionClass, "getModifierEventBehaviorIdFieldName", modifierEventBehaviorIdField)
-        patchStringConfig(extensionClass, "getModifierIdGetterName", modifierIdGetter)
-        patchStringConfig(extensionClass, "getModifierBehaviorsGetterName", modifierBehaviorsGetter)
-        patchStringConfig(extensionClass, "getResponseMetadataClassName", toJavaName(metadataClass.type))
-        patchStringConfig(extensionClass, "getResponseMetadataLocalModifiersFieldName", metadataLocalModifiersField)
-        patchStringConfig(extensionClass, "getResponseMetadataFieldsOrder", metadataFieldOrder)
-        patchStringConfig(extensionClass, "getFilterValuesFieldsOrder", filterValuesFieldOrder)
-        patchStringConfig(extensionClass, "getImmutableListHelperClassName", toJavaName(immutableHelperRef.definingClass))
-        patchStringConfig(extensionClass, "getImmutableListHelperMethodName", immutableHelperRef.name)
-        patchStringConfig(extensionClass, "getControllerGetValuesMethodName", controllerGetValuesMethod)
-        patchStringConfig(extensionClass, "getControllerSetValuesMethodName", controllerSetValuesMethod)
-        patchStringConfig(extensionClass, "getControllerGetMetadataFlowMethodName", controllerGetMetadataFlowMethod)
-        patchStringConfig(extensionClass, "getControllerSetMetadataMethodName", controllerSetMetadataMethod)
-        patchStringConfig(extensionClass, "getDataSourceControllerFieldName", dataSourceControllerField)
-        patchStringConfig(extensionClass, "getViewModelControllerFieldName", vmControllerField)
-        patchStringConfig(extensionClass, "getViewModelReloadMethodName", vmReloadMethod)
-        patchStringConfig(extensionClass, "getFilterValuesPostTypesFieldName", filterValuesPostTypesField)
-        patchStringConfig(extensionClass, "getFilterValuesQueryFieldName", filterValuesQueryField)
-        patchStringConfig(extensionClass, "getFilterValuesPaneFieldName", filterValuesPaneField)
-        patchStringConfig(extensionClass, "getCachedRequestFilterValuesFieldName", cachedRequestFilterValuesField)
-        patchStringConfig(extensionClass, "getSmCacheHolderFieldName", smCacheHolderField)
-        patchStringConfig(extensionClass, "getSmCacheMapFieldName", smCacheMapField)
-        patchStringConfig(extensionClass, "getFullBleedConfigParamsFieldName", fullBleedConfigParamsField)
-        patchStringConfig(extensionClass, "getFullBleedParamsKeyFieldName", fullBleedParamsKeyField)
-        patchStringConfig(extensionClass, "getOutcomeSuccessClassName", toJavaName(outcomeSuccessType))
-        patchStringConfig(extensionClass, "getOutcomeSuccessValueFieldName", outcomeSuccessValueField)
-        patchStringConfig(extensionClass, "getPageResultFeedElementsFieldName", pageResultFeedElementsField)
-        patchStringConfig(extensionClass, "getPageResultAfterIdFieldName", nextCursorField)
-        patchStringConfig(extensionClass, "getMediaElementClassName", toJavaName(mediaElementClassName))
-        patchStringConfig(extensionClass, "getMediaElementPostFieldName", mediaElementPostField)
-        patchStringConfig(extensionClass, "getPostIsVideoGetterName", postIsVideoGetter)
-        patchStringConfig(extensionClass, "getPostHintGetterName", postHintGetter)
-        patchStringConfig(extensionClass, "getPostUrlGetterName", postUrlGetter)
-        patchStringConfig(extensionClass, "getPostPreviewGetterName", postPreviewGetter)
-        patchStringConfig(extensionClass, "getPostLinkMediaGetterName", postLinkMediaGetter)
-        patchStringConfig(extensionClass, "getPostGalleryGetterName", postGalleryGetter)
+        patchExtensionMethod(
+            extensionClass,
+            "controllerGetValues",
+            """
+            invoke-interface { p0 }, ${vmControllerClass.type}->$controllerGetValuesMethod()Lcom/reddit/search/domain/model/FilterValues;
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "controllerSetValues",
+            """
+            check-cast p1, Lcom/reddit/search/domain/model/FilterValues;
+            invoke-interface { p0, p1 }, ${vmControllerClass.type}->$controllerSetValuesMethod(Lcom/reddit/search/domain/model/FilterValues;)V
+            return-void
+            """.trimIndent(),
+        )
+        val flowType = controllerGetMetadataFlowMethodRef.returnType
+        patchExtensionMethod(
+            extensionClass,
+            "controllerGetMetadataFlow",
+            """
+            invoke-interface { p0 }, ${vmControllerClass.type}->${controllerGetMetadataFlowMethodRef.name}()$flowType
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "controllerSetMetadata",
+            """
+            check-cast p1, ${metadataClass.type}
+            invoke-interface { p0, p1 }, ${vmControllerClass.type}->$controllerSetMetadataMethod(${metadataClass.type})V
+            return-void
+            """.trimIndent(),
+        )
+        val flowClassDef = classDefBy(flowType)
+        val flowInvokeOp = if (AccessFlags.INTERFACE.isSet(flowClassDef.accessFlags)) {
+            "invoke-interface"
+        } else {
+            "invoke-virtual"
+        }
+        patchExtensionMethod(
+            extensionClass,
+            "readStateFlowValue",
+            """
+            check-cast p0, $flowType
+            $flowInvokeOp { p0 }, $flowType->getValue()Ljava/lang/Object;
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "toImmutableList",
+            """
+            invoke-static { p0 }, ${immutableHelperRef.definingClass}->${immutableHelperRef.name}(Ljava/lang/Iterable;)${immutableHelperRef.returnType}
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "getModifierId",
+            """
+            check-cast p0, ${searchDropdownBaseClass.type}
+            invoke-virtual { p0 }, ${searchDropdownBaseClass.type}->$modifierIdGetter()Ljava/lang/String;
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "getModifierBehaviors",
+            """
+            check-cast p0, ${searchDropdownBaseClass.type}
+            invoke-virtual { p0 }, ${searchDropdownBaseClass.type}->$modifierBehaviorsGetter()Ljava/util/List;
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        patchExtensionMethod(
+            extensionClass,
+            "resolveFilterPostType",
+            """
+            invoke-static { p0 }, Lcom/reddit/search/domain/model/FilterPostType;->valueOf(Ljava/lang/String;)Lcom/reddit/search/domain/model/FilterPostType;
+            move-result-object v0
+            return-object v0
+            """.trimIndent(),
+        )
+        val navEnumClass = classDefBy(searchNavTypeClass)
+        val navField = navEnumClass.staticFields.firstOrNull { f -> f.name == "Replace" && f.type == searchNavTypeClass }
+            ?: navEnumClass.staticFields.firstOrNull { f -> f.type == searchNavTypeClass }
+            ?: throw PatchException("Missing SearchNavigationType enum constant on $searchNavTypeClass")
+        patchExtensionMethod(
+            extensionClass,
+            "resolveReplaceNavigationType",
+            """
+            sget-object v0, $searchNavTypeClass->${navField.name}:$searchNavTypeClass
+            return-object v0
+            """.trimIndent(),
+        )
 
         // 10. Inject hooks in reverse index order per method so indices never shift.
 
@@ -633,7 +997,7 @@ val mediaTypeSortPatch = patch(
             if-eqz v$isEmptyReg, :morphe_keep_empty_flag
             move-object v$isEmptyReg, v${searchResultPair.first}
             check-cast v$isEmptyReg, ${searchResultClass.type}
-            iget-object v$isEmptyReg, v$isEmptyReg, ${searchResultClass.type}->$nextCursorField:Ljava/lang/String;
+            iget-object v$isEmptyReg, v$isEmptyReg, ${searchResultClass.type}->${nextCursorField.name}:Ljava/lang/String;
             invoke-static { v$emitCtrlReg, v$isEmptyReg }, $EXTENSION_CLASS->shouldTreatPageAsNonEmpty(Ljava/lang/Object;Ljava/lang/String;)Z
             move-result v$isEmptyReg
             xor-int/lit8 v$isEmptyReg, v$isEmptyReg, 0x1
@@ -783,6 +1147,13 @@ val mediaTypeSortPatch = patch(
     }
 }
 
+private fun ClassDef.findZeroArgMethod(
+    name: String,
+    returnType: String? = null,
+): Method = methods.firstOrNull { m ->
+    m.parameters.isEmpty() && m.name == name && (returnType == null || m.returnType == returnType)
+} ?: throw PatchException("Missing method $name on $type")
+
 private fun insnReadsOrWritesRegister(insn: Instruction, reg: Int): Boolean {
     if (insn is OneRegisterInstruction && insn.registerA == reg) return true
     if (insn is TwoRegisterInstruction && (insn.registerA == reg || insn.registerB == reg)) return true
@@ -802,24 +1173,14 @@ private fun insnReadsOrWritesRegister(insn: Instruction, reg: Int): Boolean {
     return false
 }
 
-private fun toJavaName(descriptor: String): String =
-    descriptor.removePrefix("L").removeSuffix(";").replace('/', '.')
-
-private fun patchStringConfig(
+private fun patchExtensionMethod(
     extClass: MutableClass,
     methodName: String,
-    value: String,
+    smali: String,
 ) {
     val method = extClass.methods.firstOrNull { m -> m.name == methodName }
-        ?: throw PatchException("Extension config method not found: $methodName")
-    val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
-    method.addInstructions(
-        0,
-        """
-        const-string v0, "$escaped"
-        return-object v0
-        """.trimIndent(),
-    )
+        ?: throw PatchException("Extension bridge method not found: $methodName")
+    method.addInstructions(0, smali)
 }
 
 private fun patchBooleanConfig(
@@ -827,16 +1188,49 @@ private fun patchBooleanConfig(
     methodName: String,
     value: Boolean,
 ) {
-    val method = extClass.methods.firstOrNull { m -> m.name == methodName }
-        ?: throw PatchException("Extension config method not found: $methodName")
     val literal = if (value) "0x1" else "0x0"
-    method.addInstructions(
-        0,
+    patchExtensionMethod(
+        extClass,
+        methodName,
         """
         const/4 v0, $literal
         return v0
         """.trimIndent(),
     )
+}
+
+private fun buildCopyWithReplacedFieldSmali(
+    classType: String,
+    ctor: Method,
+    fields: List<FieldReference>,
+    replacedFieldName: String,
+): String {
+    if (fields.size + 2 > 16) {
+        throw PatchException("Too many constructor fields for 4-bit iget on $classType: ${fields.size}")
+    }
+    val sb = StringBuilder()
+    sb.appendLine("new-instance v0, $classType")
+    fields.forEachIndexed { idx, field ->
+        val reg = idx + 1
+        if (field.name == replacedFieldName) {
+            sb.appendLine("move-object/from16 v$reg, p1")
+            sb.appendLine("check-cast v$reg, ${field.type}")
+        } else {
+            val opcode = when (field.type) {
+                "Z" -> "iget-boolean"
+                "B" -> "iget-byte"
+                "S" -> "iget-short"
+                "C" -> "iget-char"
+                "I", "F" -> "iget"
+                else -> "iget-object"
+            }
+            sb.appendLine("$opcode v$reg, p0, $classType->${field.name}:${field.type}")
+        }
+    }
+    val params = ctor.parameterTypes.joinToString("")
+    sb.appendLine("invoke-direct/range { v0 .. v${fields.size} }, $classType-><init>($params)V")
+    sb.appendLine("return-object v0")
+    return sb.toString().trimEnd()
 }
 
 private fun findDropdownOptionClassName(presentationClass: String): String {
@@ -875,14 +1269,14 @@ private fun findDropdownOptionClassName(presentationClass: String): String {
 private fun extractIgetObjectFieldsInOrder(
     method: Method,
     definingClass: String,
-): List<String> {
+): List<FieldReference> {
     val insns = method.implementation?.instructions ?: return emptyList()
-    val fields = mutableListOf<String>()
+    val fields = mutableListOf<FieldReference>()
     for (insn in insns) {
         if (insn.opcode == Opcode.IGET_OBJECT) {
             val ref = (insn as ReferenceInstruction).reference as FieldReference
-            if (ref.definingClass == definingClass && ref.name !in fields) {
-                fields.add(ref.name)
+            if (ref.definingClass == definingClass && fields.none { it.name == ref.name }) {
+                fields.add(ref)
             }
         }
     }
@@ -890,10 +1284,11 @@ private fun extractIgetObjectFieldsInOrder(
 }
 
 private fun resolvePostMediaGetters(
-    postInfoType: String,
+    postInfoClass: ClassDef,
     gifCheckMethod: Method,
-): Triple<String, String, String> {
-    var result: Triple<String, String, String>? = null
+): Triple<Method, Method, Method> {
+    var result: Triple<Method, Method, Method>? = null
+    val postInfoType = postInfoClass.type
     classDefForEach { classDef ->
         if (result != null) return@classDefForEach
         classDef.methods.forEach { method ->
@@ -926,13 +1321,17 @@ private fun resolvePostMediaGetters(
                         }
                     }
                 }
-                val isVideo = boolCalls.firstOrNull()
+                val isVideoName = boolCalls.firstOrNull()
                     ?: throw PatchException("Missing isVideo getter in media check method")
                 val distinctStrings = stringCalls.distinct()
                 if (distinctStrings.size < 2) {
                     throw PatchException("Expected url and postHint getters, found: $distinctStrings")
                 }
-                result = Triple(isVideo, distinctStrings[0], distinctStrings[1])
+                result = Triple(
+                    postInfoClass.findZeroArgMethod(isVideoName, "Z"),
+                    postInfoClass.findZeroArgMethod(distinctStrings[0], "Ljava/lang/String;"),
+                    postInfoClass.findZeroArgMethod(distinctStrings[1], "Ljava/lang/String;"),
+                )
                 return@forEach
             }
         }
@@ -945,9 +1344,9 @@ private fun resolvePostMediaGetters(
 private fun extractFieldsAfterStrings(
     method: Method,
     labels: List<String>,
-): Map<String, String> {
+): Map<String, FieldReference> {
     val insns = method.implementation?.instructions?.toList() ?: return emptyMap()
-    val result = mutableMapOf<String, String>()
+    val result = mutableMapOf<String, FieldReference>()
     for (i in insns.indices) {
         val insn = insns[i]
         if (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) {
@@ -958,7 +1357,7 @@ private fun extractFieldsAfterStrings(
                     if (next.opcode == Opcode.IGET_OBJECT || next.opcode == Opcode.IGET_BOOLEAN) {
                         val ref = (next as ReferenceInstruction).reference as FieldReference
                         if (ref.definingClass == method.definingClass) {
-                            result[str] = ref.name
+                            result[str] = ref
                             break
                         }
                     }
@@ -969,20 +1368,20 @@ private fun extractFieldsAfterStrings(
     return result
 }
 
-private fun extractConstructorFieldOrder(
+private fun extractConstructorFields(
     ctor: Method,
     expectedCount: Int,
-): String {
+): List<FieldReference> {
     val insns = ctor.implementation?.instructions?.toList()
         ?: throw PatchException("Constructor has no implementation: ${ctor.definingClass}")
-    val fields = mutableListOf<String>()
+    val fields = mutableListOf<FieldReference>()
     for (insn in insns) {
         if (insn.opcode == Opcode.IPUT_OBJECT || insn.opcode == Opcode.IPUT_BOOLEAN ||
             insn.opcode == Opcode.IPUT || insn.opcode == Opcode.IPUT_WIDE
         ) {
             val ref = (insn as ReferenceInstruction).reference as FieldReference
-            if (ref.definingClass == ctor.definingClass && ref.name !in fields) {
-                fields.add(ref.name)
+            if (ref.definingClass == ctor.definingClass && fields.none { it.name == ref.name }) {
+                fields.add(ref)
             }
         }
     }
@@ -991,7 +1390,7 @@ private fun extractConstructorFieldOrder(
             "Expected at least $expectedCount fields in ${ctor.definingClass}.<init>, found ${fields.size}",
         )
     }
-    return fields.take(expectedCount).joinToString(",")
+    return fields.take(expectedCount)
 }
 
 private fun findFieldBeforeString(
@@ -999,7 +1398,7 @@ private fun findFieldBeforeString(
     definingClass: String,
     fieldType: String,
     markerString: String,
-): String? {
+): FieldReference? {
     val insns = method.implementation?.instructions?.toList() ?: return null
     val strIdx = insns.indexOfFirst { insn ->
         (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
@@ -1011,7 +1410,7 @@ private fun findFieldBeforeString(
         if (insn.opcode == Opcode.IGET_OBJECT) {
             val ref = (insn as ReferenceInstruction).reference as FieldReference
             if (ref.definingClass == definingClass && ref.type == fieldType) {
-                return ref.name
+                return ref
             }
         }
     }
@@ -1022,7 +1421,7 @@ private fun findFieldOnClassInMethod(
     method: Method,
     definingClass: String,
     fieldType: String?,
-): String? {
+): FieldReference? {
     val insns = method.implementation?.instructions ?: return null
     for (insn in insns) {
         if (insn.opcode == Opcode.IGET_OBJECT) {
@@ -1036,7 +1435,7 @@ private fun findFieldOnClassInMethod(
                 ) {
                     continue
                 }
-                return ref.name
+                return ref
             }
         }
     }

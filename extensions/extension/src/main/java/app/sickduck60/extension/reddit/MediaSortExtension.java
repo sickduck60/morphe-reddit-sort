@@ -2,9 +2,6 @@ package app.sickduck60.extension.reddit;
 
 import app.sickduck60.extension.shared.Logger;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,8 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Runtime extension for adding a Media Type sort/filter option to Reddit Search -> Media.
  *
- * <p>All obfuscated Reddit class, field, and method names are supplied at patch time by patching
- * the {@code get*()} configuration methods below. Built strictly against Android API 26.
+ * <p>Obfuscated Reddit classes and fields are accessed through patch-time interfaces ({@code *Access})
+ * and small patch-time bridge stubs rather than runtime reflection. Built strictly against Android API 26.
  */
 @SuppressWarnings({"unused", "WeakerAccess"})
 public final class MediaSortExtension {
@@ -67,6 +64,157 @@ public final class MediaSortExtension {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Patch-time interfaces implemented on Reddit classes
+    // -------------------------------------------------------------------------
+
+    public interface FilterValuesAccess {
+        String patch_getPane();
+
+        List<?> patch_getPostTypes();
+
+        Object patch_getQuery();
+
+        Object patch_withPostTypes(List<?> postTypes);
+    }
+
+    public interface QueryAccess {
+        String patch_getQuery();
+    }
+
+    public interface ResponseMetadataAccess {
+        Object patch_getLocalModifiers();
+
+        Object patch_withLocalModifiers(Object localModifiers);
+
+        Object patch_createFallbackTelemetry();
+
+        Object patch_createDropdownOption(String title, String subtitle, boolean selected);
+
+        Object patch_createDropdownPresentation(
+                String id,
+                String title,
+                List<?> options,
+                String chipLabel,
+                boolean hasActiveFilter
+        );
+
+        Object patch_createFilterBehavior(
+                String behaviorId,
+                String pane,
+                Object navType,
+                Object telemetry
+        );
+
+        Object patch_createSearchDropdown(String id, Object presentation, List<?> behaviors);
+    }
+
+    public interface OnDropdownItemClickedEventAccess {
+        String patch_getModifierId();
+
+        String patch_getBehaviorId();
+    }
+
+    public interface FilterBehaviorAccess {
+        Object patch_getTelemetry();
+    }
+
+    public interface ViewModelAccess {
+        Object patch_getController();
+
+        void patch_reload();
+    }
+
+    public interface PagingDataSourceAccess {
+        Object patch_getController();
+    }
+
+    public interface OutcomeSuccessAccess {
+        Object patch_getValue();
+
+        void patch_setValue(Object value);
+    }
+
+    public interface PageResultAccess {
+        List<?> patch_getFeedElements();
+
+        void patch_setFeedElements(List<?> elements);
+
+        String patch_getAfterId();
+
+        void patch_setAfterId(String afterId);
+    }
+
+    public interface MediaElementAccess {
+        Object patch_getPost();
+    }
+
+    public interface MediaSourceAccess {
+        Object patch_getGallery();
+
+        String patch_getUrl();
+
+        boolean patch_isVideo();
+
+        String patch_getPostHint();
+
+        Object patch_getPreview();
+
+        Object patch_getMedia();
+    }
+
+    public interface SearchPostAccess {
+        Object patch_getLink();
+    }
+
+    public interface PostGalleryAccess {
+        List<?> patch_getItems();
+    }
+
+    public interface PreviewAccess {
+        List<?> patch_getImages();
+
+        Object patch_getRedditVideoPreview();
+    }
+
+    public interface PreviewImageAccess {
+        Object patch_getVariants();
+    }
+
+    public interface VariantsAccess {
+        Object patch_getGif();
+
+        Object patch_getMp4();
+    }
+
+    public interface LinkMediaAccess {
+        Object patch_getRedditVideo();
+    }
+
+    public interface RedditVideoAccess {
+        boolean patch_isGif();
+    }
+
+    public interface CachedMediaRequestAccess {
+        Object patch_getFilterValues();
+    }
+
+    public interface SearchMediaDataSourceAccess {
+        Object patch_getCacheHolder();
+    }
+
+    public interface SearchCacheHolderAccess {
+        Map<?, ?> patch_getCacheMap();
+    }
+
+    public interface FullBleedConfigAccess {
+        Object patch_getParams();
+    }
+
+    public interface MediaDataSourceParamsAccess {
+        String patch_getKey();
+    }
+
     /**
      * Stores the selected MediaType per search controller instance so separate search screens
      * remain independent and are garbage-collected automatically.
@@ -87,199 +235,53 @@ public final class MediaSortExtension {
         final List<Object> accumulatedElements = new ArrayList<>();
     }
 
-    private static final ConcurrentHashMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, Field> FIELD_CACHE = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, Method> METHOD_CACHE = new ConcurrentHashMap<>();
-
     private MediaSortExtension() {
     }
 
     // -------------------------------------------------------------------------
-    // Patch-time configuration hooks (overwritten by Morphe patch instructions)
+    // Patch-time configuration & bridge hooks (overwritten by Morphe patch instructions)
     // -------------------------------------------------------------------------
 
-    public static boolean useReorderMode() {
+    private static boolean useReorderMode() {
         return false;
     }
 
-    public static String getSearchDropdownClassName() {
-        return "";
+    private static Object controllerGetValues(Object controller) {
+        return null;
     }
 
-    public static String getDropdownPresentationClassName() {
-        return "";
+    private static void controllerSetValues(Object controller, Object filterValues) {
     }
 
-    public static String getDropdownOptionClassName() {
-        return "";
+    private static Object controllerGetMetadataFlow(Object controller) {
+        return null;
     }
 
-    public static String getFilterBehaviorClassName() {
-        return "";
+    private static void controllerSetMetadata(Object controller, Object metadata) {
     }
 
-    public static String getSearchNavigationTypeClassName() {
-        return "com.reddit.search.domain.model.dynamicserp.BehaviorType$SearchFilterBehavior$SearchNavigationType";
+    private static Object readStateFlowValue(Object flow) {
+        return null;
     }
 
-    public static String getTelemetryClassName() {
-        return "";
+    private static Object toImmutableList(Iterable<?> iterable) {
+        return null;
     }
 
-    public static String getTrackingContextClassName() {
-        return "";
+    private static String getModifierId(Object modifier) {
+        return null;
     }
 
-    public static String getBehaviorTelemetryFieldName() {
-        return "";
+    private static List<?> getModifierBehaviors(Object modifier) {
+        return null;
     }
 
-    public static String getModifierEventIdFieldName() {
-        return "";
+    private static Object resolveFilterPostType(String name) {
+        return null;
     }
 
-    public static String getModifierEventBehaviorIdFieldName() {
-        return "";
-    }
-
-    public static String getModifierIdGetterName() {
-        return "";
-    }
-
-    public static String getModifierBehaviorsGetterName() {
-        return "";
-    }
-
-    public static String getResponseMetadataFieldsOrder() {
-        return "";
-    }
-
-    public static String getFilterValuesFieldsOrder() {
-        return "";
-    }
-
-    public static String getResponseMetadataClassName() {
-        return "";
-    }
-
-    public static String getResponseMetadataLocalModifiersFieldName() {
-        return "";
-    }
-
-    public static String getImmutableListHelperClassName() {
-        return "";
-    }
-
-    public static String getImmutableListHelperMethodName() {
-        return "";
-    }
-
-    public static String getControllerGetValuesMethodName() {
-        return "";
-    }
-
-    public static String getControllerSetValuesMethodName() {
-        return "";
-    }
-
-    public static String getControllerGetMetadataFlowMethodName() {
-        return "";
-    }
-
-    public static String getControllerSetMetadataMethodName() {
-        return "";
-    }
-
-    public static String getDataSourceControllerFieldName() {
-        return "";
-    }
-
-    public static String getViewModelControllerFieldName() {
-        return "";
-    }
-
-    public static String getViewModelReloadMethodName() {
-        return "";
-    }
-
-    public static String getFilterValuesPostTypesFieldName() {
-        return "";
-    }
-
-    public static String getFilterValuesQueryFieldName() {
-        return "";
-    }
-
-    public static String getFilterValuesPaneFieldName() {
-        return "";
-    }
-
-    public static String getCachedRequestFilterValuesFieldName() {
-        return "";
-    }
-
-    public static String getSmCacheHolderFieldName() {
-        return "";
-    }
-
-    public static String getSmCacheMapFieldName() {
-        return "";
-    }
-
-    public static String getFullBleedConfigParamsFieldName() {
-        return "";
-    }
-
-    public static String getFullBleedParamsKeyFieldName() {
-        return "";
-    }
-
-    public static String getOutcomeSuccessClassName() {
-        return "";
-    }
-
-    public static String getOutcomeSuccessValueFieldName() {
-        return "";
-    }
-
-    public static String getPageResultFeedElementsFieldName() {
-        return "";
-    }
-
-    public static String getPageResultAfterIdFieldName() {
-        return "";
-    }
-
-    public static String getMediaElementClassName() {
-        return "";
-    }
-
-    public static String getMediaElementPostFieldName() {
-        return "";
-    }
-
-    public static String getPostIsVideoGetterName() {
-        return "";
-    }
-
-    public static String getPostHintGetterName() {
-        return "";
-    }
-
-    public static String getPostUrlGetterName() {
-        return "";
-    }
-
-    public static String getPostPreviewGetterName() {
-        return "";
-    }
-
-    public static String getPostLinkMediaGetterName() {
-        return "";
-    }
-
-    public static String getPostGalleryGetterName() {
-        return "";
+    private static Object resolveReplaceNavigationType() {
+        return null;
     }
 
     // -------------------------------------------------------------------------
@@ -292,14 +294,15 @@ public final class MediaSortExtension {
      * tabs so switching away from Media never leaks post_types into Posts/Comments.
      */
     public static Object applyFilterValuesForMedia(Object controller, Object filterValues) {
-        if (controller == null || filterValues == null) {
+        if (controller == null || !(filterValues instanceof FilterValuesAccess)) {
             return filterValues;
         }
         try {
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            FilterValuesAccess fv = (FilterValuesAccess) filterValues;
+            String pane = fv.patch_getPane();
             MediaType selected = getSelected(controller);
             if (PANE_MEDIA.equals(pane)) {
-                recordQuerySelection(filterValues, selected);
+                recordQuerySelection(fv, selected);
             }
             List<Object> desiredPostTypes = null;
 
@@ -310,14 +313,14 @@ public final class MediaSortExtension {
                 }
             }
 
-            Object currentPostTypes = getFieldValue(filterValues, getFilterValuesPostTypesFieldName());
-            if (desiredPostTypes == null && (currentPostTypes == null || (currentPostTypes instanceof Collection<?> && ((Collection<?>) currentPostTypes).isEmpty()))) {
+            List<?> currentPostTypes = fv.patch_getPostTypes();
+            if (desiredPostTypes == null && (currentPostTypes == null || currentPostTypes.isEmpty())) {
                 return filterValues;
             }
 
-            Object updated = copyFilterValuesWithPostTypes(filterValues, desiredPostTypes);
+            Object updated = fv.patch_withPostTypes(desiredPostTypes);
             if (updated != null) {
-                invokeMethod1(controller, getControllerSetValuesMethodName(), updated);
+                controllerSetValues(controller, updated);
                 return updated;
             }
         } catch (Throwable ex) {
@@ -332,34 +335,29 @@ public final class MediaSortExtension {
      * pane == "media".
      */
     public static Object onEmitResponseMetadata(Object controller, Object responseMetadata) {
-        if (controller == null || responseMetadata == null) {
+        if (controller == null || !(responseMetadata instanceof ResponseMetadataAccess)) {
             return responseMetadata;
         }
         try {
-            Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
-            if (filterValues == null) {
+            Object filterValues = controllerGetValues(controller);
+            if (!(filterValues instanceof FilterValuesAccess)) {
                 return responseMetadata;
             }
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            if (!PANE_MEDIA.equals(pane)) {
+            FilterValuesAccess fv = (FilterValuesAccess) filterValues;
+            if (!PANE_MEDIA.equals(fv.patch_getPane())) {
                 return responseMetadata;
             }
 
             MediaType selected = getSelected(controller);
-            recordQuerySelection(filterValues, selected);
-            Object localModifiersObj = getFieldValue(
-                    responseMetadata,
-                    getResponseMetadataLocalModifiersFieldName()
-            );
+            recordQuerySelection(fv, selected);
+            ResponseMetadataAccess metadata = (ResponseMetadataAccess) responseMetadata;
+            Object localModifiersObj = metadata.patch_getLocalModifiers();
 
             List<Object> existing = new ArrayList<>();
             Object sampleTelemetry = null;
             if (localModifiersObj instanceof Iterable<?>) {
                 for (Object item : (Iterable<?>) localModifiersObj) {
-                    if (item == null) {
-                        continue;
-                    }
-                    if (MODIFIER_ID.equals(invokeMethod0Safe(item, getModifierIdGetterName()))) {
+                    if (item == null || MODIFIER_ID.equals(getModifierId(item))) {
                         continue;
                     }
                     if (sampleTelemetry == null) {
@@ -369,7 +367,7 @@ public final class MediaSortExtension {
                 }
             }
 
-            Object syntheticDropdown = createSyntheticDropdown(selected, sampleTelemetry);
+            Object syntheticDropdown = createSyntheticDropdown(metadata, selected, sampleTelemetry);
             if (syntheticDropdown == null) {
                 return responseMetadata;
             }
@@ -380,10 +378,7 @@ public final class MediaSortExtension {
                 return responseMetadata;
             }
 
-            Object cloned = copyResponseMetadataWithLocalModifiers(
-                    responseMetadata,
-                    immutableLocalModifiers
-            );
+            Object cloned = metadata.patch_withLocalModifiers(immutableLocalModifiers);
             return cloned != null ? cloned : responseMetadata;
         } catch (Throwable ex) {
             Logger.printException(() -> "onEmitResponseMetadata failure", ex);
@@ -392,9 +387,8 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Multi-page empty-filter scanning now runs inside SingleContentSearchPagingDataSource.getPagedData
-     * before this check, so any still-empty result should show Response.Empty cleanly (keeping modifier
-     * chips visible) rather than stalling Paging on an infinite loading spinner.
+     * Multi-page empty-filter scanning runs inside getPagedData before this check, so any still-empty
+     * result should show Response.Empty cleanly rather than stalling Paging on an infinite spinner.
      */
     public static boolean shouldTreatPageAsNonEmpty(Object controller, String nextCursor) {
         return false;
@@ -406,9 +400,8 @@ public final class MediaSortExtension {
      * - Filter mode: fetches subsequent pages when filtering empties the current page while a
      *   nextCursor exists (up to MAX_EMPTY_PAGE_FETCHES extra pages) so Paging3 never stalls.
      * - Reorder mode (initial load only): if Page 1 contains fewer than MIN_REORDER_MATCHES
-     *   matching items (for instance, video-only top results when sorting for GIFs or Albums),
-     *   accumulates up to MAX_REORDER_PAGE_FETCHES pages and floats matching items ahead of
-     *   non-matching ones.
+     *   matching items, accumulates up to MAX_REORDER_PAGE_FETCHES pages and floats matches ahead
+     *   of non-matching ones.
      */
     public static boolean shouldFetchNextPageForEmptyFilter(
             Object controller,
@@ -428,36 +421,27 @@ public final class MediaSortExtension {
             return false;
         }
         try {
-            Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
-            if (filterValues == null) {
-                EMPTY_PAGE_STATES.remove(continuation);
-                return false;
-            }
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            Object filterValues = controllerGetValues(controller);
             MediaType selected = getSelected(controller);
-            if (!PANE_MEDIA.equals(pane) || selected == MediaType.ALL) {
+            if (!(filterValues instanceof FilterValuesAccess)
+                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_getPane())
+                    || selected == MediaType.ALL
+                    || !(outcome instanceof OutcomeSuccessAccess)) {
                 EMPTY_PAGE_STATES.remove(continuation);
                 return false;
             }
 
-            String successClassName = getOutcomeSuccessClassName();
-            if (successClassName.isEmpty() || !successClassName.equals(outcome.getClass().getName())) {
+            OutcomeSuccessAccess success = (OutcomeSuccessAccess) outcome;
+            Object pageResultObj = success.patch_getValue();
+            if (!(pageResultObj instanceof PageResultAccess)) {
                 EMPTY_PAGE_STATES.remove(continuation);
                 return false;
             }
 
-            String valueField = getOutcomeSuccessValueFieldName();
-            Object pageResult = getFieldValue(outcome, valueField);
-            if (pageResult == null) {
-                EMPTY_PAGE_STATES.remove(continuation);
-                return false;
-            }
-
-            String feedField = getPageResultFeedElementsFieldName();
-            String cursorField = getPageResultAfterIdFieldName();
-            Object feedObj = getFieldValue(pageResult, feedField);
-            boolean isEmpty = !(feedObj instanceof Collection<?>) || ((Collection<?>) feedObj).isEmpty();
-            String nextCursor = asString(getFieldValue(pageResult, cursorField));
+            PageResultAccess pageResult = (PageResultAccess) pageResultObj;
+            List<?> feedElements = pageResult.patch_getFeedElements();
+            boolean isEmpty = feedElements == null || feedElements.isEmpty();
+            String nextCursor = pageResult.patch_getAfterId();
             boolean hasNextCursor = nextCursor != null && !nextCursor.isEmpty();
 
             EmptyPageFetchState state = EMPTY_PAGE_STATES.get(continuation);
@@ -470,8 +454,8 @@ public final class MediaSortExtension {
             }
 
             if (reorderMode) {
-                if (feedObj instanceof Collection<?>) {
-                    state.accumulatedElements.addAll((Collection<?>) feedObj);
+                if (feedElements != null) {
+                    state.accumulatedElements.addAll(feedElements);
                 }
                 int matchCount = countMatchingMediaElements(state.accumulatedElements, selected);
                 if (matchCount < MIN_REORDER_MATCHES
@@ -482,11 +466,11 @@ public final class MediaSortExtension {
                 }
 
                 EMPTY_PAGE_STATES.remove(continuation);
-                if (state.attempts > 0 && state.firstPageResult != null) {
-                    List<Object> reordered = reorderElements(state.accumulatedElements, selected);
-                    setFieldValue(state.firstPageResult, feedField, reordered);
-                    setFieldValue(state.firstPageResult, cursorField, nextCursor);
-                    setFieldValue(outcome, valueField, state.firstPageResult);
+                if (state.attempts > 0 && state.firstPageResult instanceof PageResultAccess) {
+                    PageResultAccess firstPage = (PageResultAccess) state.firstPageResult;
+                    firstPage.patch_setFeedElements(reorderElements(state.accumulatedElements, selected));
+                    firstPage.patch_setAfterId(nextCursor);
+                    success.patch_setValue(firstPage);
                 }
                 return false;
             }
@@ -498,12 +482,13 @@ public final class MediaSortExtension {
 
             EMPTY_PAGE_STATES.remove(continuation);
             String finalCursor = isEmpty ? null : nextCursor;
-            if (state.firstPageResult != null && state.firstPageResult != pageResult) {
-                setFieldValue(state.firstPageResult, feedField, feedObj);
-                setFieldValue(state.firstPageResult, cursorField, finalCursor);
-                setFieldValue(outcome, valueField, state.firstPageResult);
+            if (state.firstPageResult instanceof PageResultAccess && state.firstPageResult != pageResult) {
+                PageResultAccess firstPage = (PageResultAccess) state.firstPageResult;
+                firstPage.patch_setFeedElements(feedElements);
+                firstPage.patch_setAfterId(finalCursor);
+                success.patch_setValue(firstPage);
             } else if (isEmpty && hasNextCursor) {
-                setFieldValue(pageResult, cursorField, null);
+                pageResult.patch_setAfterId(null);
             }
         } catch (Throwable ex) {
             Logger.printException(() -> "shouldFetchNextPageForEmptyFilter failure", ex);
@@ -517,46 +502,39 @@ public final class MediaSortExtension {
      * Returns true if the event belongs to our synthetic Media Type modifier.
      */
     public static boolean handleModifierEvent(Object viewModel, Object event) {
-        if (viewModel == null || event == null) {
+        if (!(viewModel instanceof ViewModelAccess)
+                || !(event instanceof OnDropdownItemClickedEventAccess)) {
             return false;
         }
         try {
-            String modifierId = (String) getFieldValue(event, getModifierEventIdFieldName());
-            if (!MODIFIER_ID.equals(modifierId)) {
+            OnDropdownItemClickedEventAccess clickEvent = (OnDropdownItemClickedEventAccess) event;
+            if (!MODIFIER_ID.equals(clickEvent.patch_getModifierId())) {
                 return false;
             }
 
-            String behaviorId = (String) getFieldValue(event, getModifierEventBehaviorIdFieldName());
-            MediaType newSelection = MediaType.fromBehaviorId(behaviorId);
-
-            Object controller = getFieldValue(viewModel, getViewModelControllerFieldName());
+            MediaType newSelection = MediaType.fromBehaviorId(clickEvent.patch_getBehaviorId());
+            ViewModelAccess vm = (ViewModelAccess) viewModel;
+            Object controller = vm.patch_getController();
             if (controller != null) {
                 CONTROLLER_SELECTION.put(controller, newSelection);
 
-                // Sync FilterValues.postTypes immediately before reload.
-                Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
-                if (filterValues != null) {
-                    recordQuerySelection(filterValues, newSelection);
+                Object filterValues = controllerGetValues(controller);
+                if (filterValues instanceof FilterValuesAccess) {
+                    recordQuerySelection((FilterValuesAccess) filterValues, newSelection);
                     applyFilterValuesForMedia(controller, filterValues);
                 }
 
-                // Refresh localModifiers in StateFlow immediately so chip text & checkmark update.
-                Object flow = invokeMethod0(controller, getControllerGetMetadataFlowMethodName());
-                Object currentMetadata = invokeMethod0Safe(flow, "getValue");
+                Object flow = controllerGetMetadataFlow(controller);
+                Object currentMetadata = flow != null ? readStateFlowValue(flow) : null;
                 if (currentMetadata != null) {
                     Object updatedMetadata = onEmitResponseMetadata(controller, currentMetadata);
                     if (updatedMetadata != null) {
-                        invokeMethod1(
-                                controller,
-                                getControllerSetMetadataMethodName(),
-                                updatedMetadata
-                        );
+                        controllerSetMetadata(controller, updatedMetadata);
                     }
                 }
             }
 
-            // Trigger paging refresh from page 1.
-            invokeMethod0(viewModel, getViewModelReloadMethodName());
+            vm.patch_reload();
             return true;
         } catch (Throwable ex) {
             Logger.printException(() -> "handleModifierEvent failure", ex);
@@ -569,28 +547,23 @@ public final class MediaSortExtension {
      * items from SearchGridComponent. Applies Filter or Reorder based on the user's mode.
      */
     public static void processMediaItems(Object dataSource, List<Object> items) {
-        if (dataSource == null || items == null || items.isEmpty()) {
+        if (!(dataSource instanceof PagingDataSourceAccess) || items == null || items.isEmpty()) {
             return;
         }
         try {
-            Object controller = getFieldValue(dataSource, getDataSourceControllerFieldName());
+            Object controller = ((PagingDataSourceAccess) dataSource).patch_getController();
             if (controller == null) {
                 return;
             }
-            Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
-            if (filterValues == null) {
-                return;
-            }
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            if (!PANE_MEDIA.equals(pane)) {
+            Object filterValues = controllerGetValues(controller);
+            if (!(filterValues instanceof FilterValuesAccess)
+                    || !PANE_MEDIA.equals(((FilterValuesAccess) filterValues).patch_getPane())) {
                 return;
             }
             MediaType selected = getSelected(controller);
             if (selected == MediaType.ALL) {
                 return;
             }
-            String postFieldName = getMediaElementPostFieldName();
-            String mediaElementClassName = getMediaElementClassName();
             if (useReorderMode()) {
                 List<Object> reordered = reorderElements(items, selected);
                 items.clear();
@@ -598,8 +571,7 @@ public final class MediaSortExtension {
             } else {
                 Iterator<Object> it = items.iterator();
                 while (it.hasNext()) {
-                    Object element = it.next();
-                    if (!isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
+                    if (!isMatchingMediaElement(it.next(), selected)) {
                         it.remove();
                     }
                 }
@@ -610,14 +582,9 @@ public final class MediaSortExtension {
     }
 
     private static int countMatchingMediaElements(Collection<?> elements, MediaType selected) {
-        if (elements == null || elements.isEmpty()) {
-            return 0;
-        }
-        String mediaElementClassName = getMediaElementClassName();
-        String postFieldName = getMediaElementPostFieldName();
         int count = 0;
         for (Object element : elements) {
-            if (isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
+            if (isMatchingMediaElement(element, selected)) {
                 count++;
             }
         }
@@ -627,13 +594,11 @@ public final class MediaSortExtension {
     private static List<Object> reorderElements(Collection<?> elements, MediaType selected) {
         List<Object> matching = new ArrayList<>(elements.size());
         List<Object> others = new ArrayList<>(elements.size());
-        String mediaElementClassName = getMediaElementClassName();
-        String postFieldName = getMediaElementPostFieldName();
         for (Object element : elements) {
             if (element == null) {
                 continue;
             }
-            if (isMatchingMediaElement(element, mediaElementClassName, postFieldName, selected)) {
+            if (isMatchingMediaElement(element, selected)) {
                 matching.add(element);
             } else {
                 others.add(element);
@@ -643,22 +608,14 @@ public final class MediaSortExtension {
         return matching;
     }
 
-    private static boolean isMatchingMediaElement(
-            Object element,
-            String mediaElementClassName,
-            String postFieldName,
-            MediaType selected
-    ) {
-        if (element == null) {
-            return false;
-        }
-        if (mediaElementClassName != null && !mediaElementClassName.isEmpty()
-                && !mediaElementClassName.equals(element.getClass().getName())) {
+    private static boolean isMatchingMediaElement(Object element, MediaType selected) {
+        if (!(element instanceof MediaElementAccess)) {
             return false;
         }
         try {
-            Object post = getFieldValue(element, postFieldName);
-            return classifyPost(post) == selected;
+            Object post = ((MediaElementAccess) element).patch_getPost();
+            return post instanceof MediaSourceAccess
+                    && classifyMedia((MediaSourceAccess) post) == selected;
         } catch (Throwable ex) {
             Logger.printException(() -> "isMatchingMediaElement failure", ex);
             return false;
@@ -666,9 +623,9 @@ public final class MediaSortExtension {
     }
 
     /**
-     * Hooked inside SearchMediaDataSource when preparing full-screen horizontal swipe media lists.
-     * In Filter mode on the Media tab, strips filtered-out SearchPosts so swiping left/right only
-     * navigates through items matching the selected MediaType. Always returns a fresh ArrayList.
+     * Hooked inside SearchMediaDataSource when preparing full-screen swipe media lists.
+     * In Filter mode on the Media tab, strips filtered-out SearchPosts so swiping only navigates
+     * through items matching the selected MediaType. Always returns a fresh ArrayList.
      */
     public static ArrayList<Object> filterFullBleedSearchPosts(
             Object cachedRequest,
@@ -678,32 +635,30 @@ public final class MediaSortExtension {
             return new ArrayList<>();
         }
         ArrayList<Object> originalCopy = new ArrayList<>(posts);
-        if (cachedRequest == null || useReorderMode()) {
+        if (!(cachedRequest instanceof CachedMediaRequestAccess) || useReorderMode()) {
             return originalCopy;
         }
         try {
-            Object filterValues = getFieldValue(
-                    cachedRequest,
-                    getCachedRequestFilterValuesFieldName()
-            );
-            if (filterValues == null) {
+            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_getFilterValues();
+            if (!(filterValues instanceof FilterValuesAccess)) {
                 return originalCopy;
             }
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            if (!PANE_MEDIA.equals(pane)) {
+            FilterValuesAccess fv = (FilterValuesAccess) filterValues;
+            if (!PANE_MEDIA.equals(fv.patch_getPane())) {
                 return originalCopy;
             }
-            MediaType selected = getSelectionForFilterValues(filterValues);
+            MediaType selected = getSelectionForFilterValues(fv);
             if (selected == MediaType.ALL) {
                 return originalCopy;
             }
             ArrayList<Object> filtered = new ArrayList<>(originalCopy.size());
             for (Object searchPost : originalCopy) {
-                if (searchPost == null) {
+                if (!(searchPost instanceof SearchPostAccess)) {
                     continue;
                 }
-                Object link = invokeMethod0Safe(searchPost, "getLink");
-                if (link == null || classifyLink(link) == selected) {
+                Object link = ((SearchPostAccess) searchPost).patch_getLink();
+                if (!(link instanceof MediaSourceAccess)
+                        || classifyMedia((MediaSourceAccess) link) == selected) {
                     filtered.add(searchPost);
                 }
             }
@@ -723,42 +678,36 @@ public final class MediaSortExtension {
             Object dataSource,
             Object fullBleedConfig
     ) {
-        if (dataSource == null || fullBleedConfig == null || useReorderMode()) {
+        if (!(dataSource instanceof SearchMediaDataSourceAccess)
+                || !(fullBleedConfig instanceof FullBleedConfigAccess)
+                || useReorderMode()) {
             return false;
         }
         try {
-            Object params = getFieldValue(fullBleedConfig, getFullBleedConfigParamsFieldName());
-            if (params == null) {
+            Object params = ((FullBleedConfigAccess) fullBleedConfig).patch_getParams();
+            if (!(params instanceof MediaDataSourceParamsAccess)) {
                 return false;
             }
-            String searchKey = asString(getFieldValue(params, getFullBleedParamsKeyFieldName()));
+            String searchKey = ((MediaDataSourceParamsAccess) params).patch_getKey();
             if (searchKey == null || searchKey.isEmpty()) {
                 return false;
             }
-            Object cacheHolder = getFieldValue(dataSource, getSmCacheHolderFieldName());
-            if (cacheHolder == null) {
+            Object cacheHolder = ((SearchMediaDataSourceAccess) dataSource).patch_getCacheHolder();
+            if (!(cacheHolder instanceof SearchCacheHolderAccess)) {
                 return false;
             }
-            Object cacheMapObj = getFieldValue(cacheHolder, getSmCacheMapFieldName());
-            if (!(cacheMapObj instanceof Map<?, ?>)) {
+            Map<?, ?> cacheMap = ((SearchCacheHolderAccess) cacheHolder).patch_getCacheMap();
+            Object cachedRequest = cacheMap != null ? cacheMap.get(searchKey) : null;
+            if (!(cachedRequest instanceof CachedMediaRequestAccess)) {
                 return false;
             }
-            Object cachedRequest = ((Map<?, ?>) cacheMapObj).get(searchKey);
-            if (cachedRequest == null) {
+            Object filterValues = ((CachedMediaRequestAccess) cachedRequest).patch_getFilterValues();
+            if (!(filterValues instanceof FilterValuesAccess)) {
                 return false;
             }
-            Object filterValues = getFieldValue(
-                    cachedRequest,
-                    getCachedRequestFilterValuesFieldName()
-            );
-            if (filterValues == null) {
-                return false;
-            }
-            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
-            if (!PANE_MEDIA.equals(pane)) {
-                return false;
-            }
-            return getSelectionForFilterValues(filterValues) != MediaType.ALL;
+            FilterValuesAccess fv = (FilterValuesAccess) filterValues;
+            return PANE_MEDIA.equals(fv.patch_getPane())
+                    && getSelectionForFilterValues(fv) != MediaType.ALL;
         } catch (Throwable ex) {
             Logger.printException(() -> "shouldKeepSearchDataSource failure", ex);
             return false;
@@ -769,109 +718,96 @@ public final class MediaSortExtension {
     // Media Classification (SearchPostInfo / Link)
     // -------------------------------------------------------------------------
 
-    static MediaType classifyPost(Object post) {
-        if (post == null) {
+    private static MediaType classifyMedia(MediaSourceAccess media) {
+        if (media == null) {
             return MediaType.ALL;
         }
         try {
-            return classifyMediaFields(
-                    invokeMethod0Safe(post, getPostGalleryGetterName()),
-                    asString(invokeMethod0Safe(post, getPostUrlGetterName())),
-                    Boolean.TRUE.equals(invokeMethod0Safe(post, getPostIsVideoGetterName())),
-                    asString(invokeMethod0Safe(post, getPostHintGetterName())),
-                    invokeMethod0Safe(post, getPostPreviewGetterName()),
-                    invokeMethod0Safe(post, getPostLinkMediaGetterName())
-            );
-        } catch (Throwable ex) {
-            Logger.printException(() -> "classifyPost failure", ex);
-        }
-        return MediaType.ALL;
-    }
+            Object gallery = media.patch_getGallery();
+            String url = media.patch_getUrl();
+            boolean isVideo = media.patch_isVideo();
+            String postHint = media.patch_getPostHint();
+            Object preview = media.patch_getPreview();
+            Object linkMedia = media.patch_getMedia();
 
-    static MediaType classifyLink(Object link) {
-        if (link == null) {
-            return MediaType.ALL;
-        }
-        try {
-            return classifyMediaFields(
-                    invokeMethod0Safe(link, "getGallery"),
-                    asString(invokeMethod0Safe(link, "getUrl")),
-                    Boolean.TRUE.equals(invokeMethod0Safe(link, "isVideo")),
-                    asString(invokeMethod0Safe(link, "getPostHint")),
-                    invokeMethod0Safe(link, "getPreview"),
-                    invokeMethod0Safe(link, "getMedia")
-            );
-        } catch (Throwable ex) {
-            Logger.printException(() -> "classifyLink failure", ex);
-        }
-        return MediaType.ALL;
-    }
-
-    private static MediaType classifyMediaFields(
-            Object gallery,
-            String url,
-            boolean isVideo,
-            String postHint,
-            Object preview,
-            Object linkMedia
-    ) {
-        // 1. Albums / Galleries
-        if (gallery != null) {
-            Object galleryItems = invokeMethod0Safe(gallery, "getItems");
-            if (galleryItems instanceof Collection<?> && !((Collection<?>) galleryItems).isEmpty()) {
+            // 1. Albums / Galleries
+            if (gallery instanceof PostGalleryAccess) {
+                List<?> items = ((PostGalleryAccess) gallery).patch_getItems();
+                if (items != null && !items.isEmpty()) {
+                    return MediaType.ALBUM;
+                }
+            }
+            if (url != null && url.contains("/gallery/")) {
                 return MediaType.ALBUM;
             }
-        }
-        if (url != null && url.contains("/gallery/")) {
-            return MediaType.ALBUM;
-        }
 
-        Object redditVideo = linkMedia != null ? invokeMethod0Safe(linkMedia, "getRedditVideo") : null;
-        Object redditVideoPreview = preview != null ? invokeMethod0Safe(preview, "getRedditVideoPreview") : null;
+            Object redditVideo = linkMedia instanceof LinkMediaAccess
+                    ? ((LinkMediaAccess) linkMedia).patch_getRedditVideo()
+                    : null;
+            Object redditVideoPreview = preview instanceof PreviewAccess
+                    ? ((PreviewAccess) preview).patch_getRedditVideoPreview()
+                    : null;
 
-        // 2. GIFs (check before Video so Reddit isGif=true & .gif/.gifv classify as GIF)
-        if (Boolean.TRUE.equals(invokeMethod0Safe(redditVideo, "isGif"))
-                || Boolean.TRUE.equals(invokeMethod0Safe(redditVideoPreview, "isGif"))) {
-            return MediaType.GIF;
-        }
-        if (hasPathExtension(url, ".gif", ".gifv")) {
-            return MediaType.GIF;
-        }
-        if (previewHasVariant(preview, "getGif")) {
-            return MediaType.GIF;
-        }
+            // 2. GIFs (check before Video so Reddit isGif=true & .gif/.gifv classify as GIF)
+            if ((redditVideo instanceof RedditVideoAccess && ((RedditVideoAccess) redditVideo).patch_isGif())
+                    || (redditVideoPreview instanceof RedditVideoAccess
+                    && ((RedditVideoAccess) redditVideoPreview).patch_isGif())
+                    || hasPathExtension(url, ".gif", ".gifv")
+                    || previewHasVariant(preview, true)) {
+                return MediaType.GIF;
+            }
 
-        // 3. Videos
-        if (isVideo || redditVideo != null || redditVideoPreview != null) {
-            return MediaType.VIDEO;
-        }
-        if ("hosted:video".equalsIgnoreCase(postHint) || "rich:video".equalsIgnoreCase(postHint)) {
-            return MediaType.VIDEO;
-        }
-        if (hasPathExtension(url, ".mp4", ".webm")) {
-            return MediaType.VIDEO;
-        }
-        if (previewHasVariant(preview, "getMp4")) {
-            return MediaType.VIDEO;
-        }
+            // 3. Videos
+            if (isVideo
+                    || redditVideo != null
+                    || redditVideoPreview != null
+                    || "hosted:video".equalsIgnoreCase(postHint)
+                    || "rich:video".equalsIgnoreCase(postHint)
+                    || hasPathExtension(url, ".mp4", ".webm")
+                    || previewHasVariant(preview, false)) {
+                return MediaType.VIDEO;
+            }
 
-        // 4. Static Images
-        if ("image".equalsIgnoreCase(postHint)
-                || hasPathExtension(url, ".jpg", ".jpeg", ".png", ".webp")
-                || preview != null) {
-            return MediaType.IMAGE;
+            // 4. Static Images
+            if ("image".equalsIgnoreCase(postHint)
+                    || hasPathExtension(url, ".jpg", ".jpeg", ".png", ".webp")
+                    || preview != null) {
+                return MediaType.IMAGE;
+            }
+        } catch (Throwable ex) {
+            Logger.printException(() -> "classifyMedia failure", ex);
         }
         return MediaType.ALL;
     }
 
-    private static void recordQuerySelection(Object filterValues, MediaType selected) {
+    private static boolean previewHasVariant(Object preview, boolean gif) {
+        if (!(preview instanceof PreviewAccess)) {
+            return false;
+        }
+        List<?> images = ((PreviewAccess) preview).patch_getImages();
+        if (images == null || images.isEmpty()) {
+            return false;
+        }
+        Object firstImage = images.get(0);
+        if (!(firstImage instanceof PreviewImageAccess)) {
+            return false;
+        }
+        Object variants = ((PreviewImageAccess) firstImage).patch_getVariants();
+        if (!(variants instanceof VariantsAccess)) {
+            return false;
+        }
+        VariantsAccess v = (VariantsAccess) variants;
+        return (gif ? v.patch_getGif() : v.patch_getMp4()) != null;
+    }
+
+    private static void recordQuerySelection(FilterValuesAccess filterValues, MediaType selected) {
         String key = extractQuerySelectionKey(filterValues);
         if (key != null && !key.isEmpty()) {
             QUERY_SELECTION.put(key, selected);
         }
     }
 
-    private static MediaType getSelectionForFilterValues(Object filterValues) {
+    private static MediaType getSelectionForFilterValues(FilterValuesAccess filterValues) {
         String key = extractQuerySelectionKey(filterValues);
         if (key != null) {
             MediaType type = QUERY_SELECTION.get(key);
@@ -882,35 +818,21 @@ public final class MediaSortExtension {
         return MediaType.ALL;
     }
 
-    private static String extractQuerySelectionKey(Object filterValues) {
+    private static String extractQuerySelectionKey(FilterValuesAccess filterValues) {
         if (filterValues == null) {
             return null;
         }
         try {
-            Object queryObj = getFieldValue(filterValues, getFilterValuesQueryFieldName());
-            String queryText = asString(invokeMethod0Safe(queryObj, "getQuery"));
+            Object queryObj = filterValues.patch_getQuery();
+            if (!(queryObj instanceof QueryAccess)) {
+                return null;
+            }
+            String queryText = ((QueryAccess) queryObj).patch_getQuery();
             return queryText != null ? queryText.toLowerCase(Locale.ROOT) : null;
         } catch (Throwable ex) {
             Logger.printException(() -> "extractQuerySelectionKey failure", ex);
             return null;
         }
-    }
-
-    private static boolean previewHasVariant(Object preview, String variantGetter) {
-        if (preview == null) {
-            return false;
-        }
-        Object images = invokeMethod0Safe(preview, "getImages");
-        if (!(images instanceof List<?>)) {
-            return false;
-        }
-        List<?> imageList = (List<?>) images;
-        if (imageList.isEmpty()) {
-            return false;
-        }
-        Object firstImage = imageList.get(0);
-        Object variants = invokeMethod0Safe(firstImage, "getVariants");
-        return variants != null && invokeMethod0Safe(variants, variantGetter) != null;
     }
 
     private static boolean hasPathExtension(String url, String... extensions) {
@@ -934,63 +856,45 @@ public final class MediaSortExtension {
         return false;
     }
 
-    private static String asString(Object obj) {
-        return obj instanceof String ? (String) obj : null;
-    }
-
     // -------------------------------------------------------------------------
     // Synthetic UI Model Construction
     // -------------------------------------------------------------------------
 
-    private static Object createSyntheticDropdown(MediaType selected, Object sampleTelemetry) {
+    private static Object createSyntheticDropdown(
+            ResponseMetadataAccess factory,
+            MediaType selected,
+            Object sampleTelemetry
+    ) {
         try {
-            Class<?> dropdownCls = resolveClass(getSearchDropdownClassName());
-            Class<?> presentationCls = resolveClass(getDropdownPresentationClassName());
-            Class<?> optionCls = resolveClass(getDropdownOptionClassName());
-            Class<?> behaviorCls = resolveClass(getFilterBehaviorClassName());
-
-            Constructor<?> optionCtor = findConstructor(optionCls, 3);
-            Constructor<?> behaviorCtor = findConstructor(behaviorCls, 9);
-            Constructor<?> presentationCtor = findConstructor(presentationCls, 5);
-            Constructor<?> dropdownCtor = findConstructor(dropdownCls, 3);
-
-            Object navType = resolveNavigationType();
-            Object telemetry = sampleTelemetry != null ? sampleTelemetry : createFallbackTelemetry();
+            Object navType = resolveReplaceNavigationType();
+            Object telemetry = sampleTelemetry != null
+                    ? sampleTelemetry
+                    : factory.patch_createFallbackTelemetry();
 
             List<Object> options = new ArrayList<>();
             List<Object> behaviors = new ArrayList<>();
             for (MediaType type : MediaType.values()) {
-                boolean isOptionSelected = (type == selected);
-                Object option = optionCtor.newInstance(
+                options.add(factory.patch_createDropdownOption(
                         type.optionTitle,
                         type.optionSubtitle,
-                        isOptionSelected
-                );
-                Object behavior = behaviorCtor.newInstance(
+                        type == selected
+                ));
+                behaviors.add(factory.patch_createFilterBehavior(
                         type.id,
                         PANE_MEDIA,
-                        new ArrayList<>(),
-                        false,
-                        new ArrayList<>(),
                         navType,
-                        "",
-                        telemetry,
-                        false
-                );
-                options.add(option);
-                behaviors.add(behavior);
+                        telemetry
+                ));
             }
 
-            boolean hasActiveFilter = (selected != MediaType.ALL);
-            Object presentation = presentationCtor.newInstance(
+            Object presentation = factory.patch_createDropdownPresentation(
                     MODIFIER_ID,
                     "Media type",
                     options,
                     selected.chipLabel,
-                    hasActiveFilter
+                    selected != MediaType.ALL
             );
-
-            return dropdownCtor.newInstance(MODIFIER_ID, presentation, behaviors);
+            return factory.patch_createSearchDropdown(MODIFIER_ID, presentation, behaviors);
         } catch (Throwable ex) {
             Logger.printException(() -> "createSyntheticDropdown failure", ex);
             return null;
@@ -999,129 +903,16 @@ public final class MediaSortExtension {
 
     private static Object extractTelemetry(Object dropdownModifier) {
         try {
-            Object behaviorsObj = invokeMethod0Safe(dropdownModifier, getModifierBehaviorsGetterName());
-            if (!(behaviorsObj instanceof List<?>)) {
-                return null;
-            }
-            List<?> behaviors = (List<?>) behaviorsObj;
-            if (behaviors.isEmpty()) {
+            List<?> behaviors = getModifierBehaviors(dropdownModifier);
+            if (behaviors == null || behaviors.isEmpty()) {
                 return null;
             }
             Object firstBehavior = behaviors.get(0);
-            if (firstBehavior == null) {
-                return null;
-            }
-            String telemetryField = getBehaviorTelemetryFieldName();
-            if (telemetryField != null && !telemetryField.isEmpty()) {
-                return getFieldValue(firstBehavior, telemetryField);
-            }
+            return firstBehavior instanceof FilterBehaviorAccess
+                    ? ((FilterBehaviorAccess) firstBehavior).patch_getTelemetry()
+                    : null;
         } catch (Throwable ex) {
             Logger.printException(() -> "extractTelemetry failure", ex);
-        }
-        return null;
-    }
-
-    private static Object createFallbackTelemetry() {
-        try {
-            Class<?> trackingCtxCls = resolveClass(getTrackingContextClassName());
-            Constructor<?> trackingCtxCtor = findConstructor(trackingCtxCls, 2);
-            Object trackingCtx = trackingCtxCtor.newInstance(null, null);
-
-            Class<?> telemetryCls = resolveClass(getTelemetryClassName());
-            Constructor<?> telemetryCtor = findConstructor(telemetryCls, 1);
-            return telemetryCtor.newInstance(trackingCtx);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "createFallbackTelemetry failure", ex);
-            return null;
-        }
-    }
-
-    private static Object resolveNavigationType() throws Exception {
-        Class<?> navCls = resolveClass(getSearchNavigationTypeClassName());
-        Object[] constants = navCls.getEnumConstants();
-        if (constants != null) {
-            for (Object c : constants) {
-                if ("Replace".equals(((Enum<?>) c).name())) {
-                    return c;
-                }
-            }
-            if (constants.length > 0) {
-                return constants[0];
-            }
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Object resolveFilterPostType(String name) {
-        if (name == null) {
-            return null;
-        }
-        try {
-            Class<?> cls = resolveClass("com.reddit.search.domain.model.FilterPostType");
-            return Enum.valueOf((Class<Enum>) cls, name);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "resolveFilterPostType failure: " + name, ex);
-            return null;
-        }
-    }
-
-    private static Object toImmutableList(Iterable<?> iterable) {
-        try {
-            Class<?> helperCls = resolveClass(getImmutableListHelperClassName());
-            Method method = findMethod1(helperCls, getImmutableListHelperMethodName());
-            return method.invoke(null, iterable);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "toImmutableList failure", ex);
-            return null;
-        }
-    }
-
-    private static Object copyFilterValuesWithPostTypes(Object oldValues, List<?> newPostTypes) {
-        try {
-            Constructor<?> ctor = findConstructor(oldValues.getClass(), 9);
-            String order = getFilterValuesFieldsOrder();
-            String[] fieldNames = order.split(",");
-            if (fieldNames.length < 9) {
-                return null;
-            }
-            String postTypesField = getFilterValuesPostTypesFieldName();
-            Object[] args = new Object[9];
-            for (int i = 0; i < 9; i++) {
-                String name = fieldNames[i].trim();
-                args[i] = name.equals(postTypesField)
-                        ? newPostTypes
-                        : getFieldValue(oldValues, name);
-            }
-            return ctor.newInstance(args);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "copyFilterValuesWithPostTypes failure", ex);
-            return null;
-        }
-    }
-
-    private static Object copyResponseMetadataWithLocalModifiers(
-            Object oldMetadata,
-            Object newLocalModifiers
-    ) {
-        try {
-            Constructor<?> ctor = findConstructor(oldMetadata.getClass(), 10);
-            String order = getResponseMetadataFieldsOrder();
-            String[] fieldNames = order.split(",");
-            if (fieldNames.length < 10) {
-                return null;
-            }
-            String localModifiersField = getResponseMetadataLocalModifiersFieldName();
-            Object[] args = new Object[10];
-            for (int i = 0; i < 10; i++) {
-                String name = fieldNames[i].trim();
-                args[i] = name.equals(localModifiersField)
-                        ? newLocalModifiers
-                        : getFieldValue(oldMetadata, name);
-            }
-            return ctor.newInstance(args);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "copyResponseMetadataWithLocalModifiers failure", ex);
             return null;
         }
     }
@@ -1129,145 +920,5 @@ public final class MediaSortExtension {
     private static MediaType getSelected(Object controller) {
         MediaType type = CONTROLLER_SELECTION.get(controller);
         return type != null ? type : MediaType.ALL;
-    }
-
-    // -------------------------------------------------------------------------
-    // Reflection Utilities (cached)
-    // -------------------------------------------------------------------------
-
-    private static Class<?> resolveClass(String name) throws ClassNotFoundException {
-        String dotName = name;
-        if (dotName.startsWith("L") && dotName.endsWith(";")) {
-            dotName = dotName.substring(1, dotName.length() - 1).replace('/', '.');
-        } else if (dotName.contains("/")) {
-            dotName = dotName.replace('/', '.');
-        }
-        Class<?> cached = CLASS_CACHE.get(dotName);
-        if (cached != null) {
-            return cached;
-        }
-        Class<?> loaded = Class.forName(dotName);
-        CLASS_CACHE.put(dotName, loaded);
-        return loaded;
-    }
-
-    private static Field resolveField(Class<?> cls, String fieldName) throws NoSuchFieldException {
-        String key = cls.getName() + "#" + fieldName;
-        Field cached = FIELD_CACHE.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        Class<?> cur = cls;
-        while (cur != null) {
-            try {
-                Field f = cur.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                FIELD_CACHE.put(key, f);
-                return f;
-            } catch (NoSuchFieldException ignored) {
-                cur = cur.getSuperclass();
-            }
-        }
-        throw new NoSuchFieldException(key);
-    }
-
-    private static Field[] getInstanceFieldsInOrder(Class<?> cls) {
-        List<Field> instanceFields = new ArrayList<>();
-        for (Field f : cls.getDeclaredFields()) {
-            if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-                f.setAccessible(true);
-                instanceFields.add(f);
-            }
-        }
-        return instanceFields.toArray(new Field[0]);
-    }
-
-    private static Object getFieldValue(Object target, String fieldName) throws Exception {
-        if (target == null || fieldName == null || fieldName.isEmpty()) {
-            return null;
-        }
-        return resolveField(target.getClass(), fieldName).get(target);
-    }
-
-    private static void setFieldValue(Object target, String fieldName, Object value) throws Exception {
-        if (target == null || fieldName == null || fieldName.isEmpty()) {
-            return;
-        }
-        resolveField(target.getClass(), fieldName).set(target, value);
-    }
-
-    private static Object invokeMethod0(Object target, String methodName) throws Exception {
-        String key = target.getClass().getName() + "#" + methodName + "()";
-        Method m = METHOD_CACHE.get(key);
-        if (m == null) {
-            m = findMethodInHierarchy(target.getClass(), methodName, 0);
-            m.setAccessible(true);
-            METHOD_CACHE.put(key, m);
-        }
-        return m.invoke(target);
-    }
-
-    private static Object invokeMethod0Safe(Object target, String methodName) {
-        if (target == null || methodName == null || methodName.isEmpty()) {
-            return null;
-        }
-        try {
-            return invokeMethod0(target, methodName);
-        } catch (Throwable ex) {
-            Logger.printException(() -> "invokeMethod0Safe failure: " + methodName, ex);
-            return null;
-        }
-    }
-
-    private static Object invokeMethod1(Object target, String methodName, Object arg) throws Exception {
-        String key = target.getClass().getName() + "#" + methodName + "(1)";
-        Method m = METHOD_CACHE.get(key);
-        if (m == null) {
-            m = findMethodInHierarchy(target.getClass(), methodName, 1);
-            m.setAccessible(true);
-            METHOD_CACHE.put(key, m);
-        }
-        return m.invoke(target, arg);
-    }
-
-    private static Method findMethod1(Class<?> cls, String methodName) throws NoSuchMethodException {
-        String key = cls.getName() + "#" + methodName + "(1)";
-        Method m = METHOD_CACHE.get(key);
-        if (m == null) {
-            m = findMethodInHierarchy(cls, methodName, 1);
-            m.setAccessible(true);
-            METHOD_CACHE.put(key, m);
-        }
-        return m;
-    }
-
-    private static Method findMethodInHierarchy(Class<?> cls, String name, int paramCount)
-            throws NoSuchMethodException {
-        Class<?> cur = cls;
-        while (cur != null) {
-            for (Method m : cur.getDeclaredMethods()) {
-                if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
-                    return m;
-                }
-            }
-            cur = cur.getSuperclass();
-        }
-        for (Method m : cls.getMethods()) {
-            if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
-                return m;
-            }
-        }
-        throw new NoSuchMethodException(cls.getName() + "." + name + "/" + paramCount);
-    }
-
-    private static Constructor<?> findConstructor(Class<?> cls, int paramCount)
-            throws NoSuchMethodException {
-        for (Constructor<?> ctor : cls.getDeclaredConstructors()) {
-            if (ctor.getParameterTypes().length == paramCount) {
-                ctor.setAccessible(true);
-                return ctor;
-            }
-        }
-        throw new NoSuchMethodException(cls.getName() + ".<init>/" + paramCount);
     }
 }
