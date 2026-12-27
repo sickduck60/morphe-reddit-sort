@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2...v1.0.3) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* namespace patch interface methods to prevent collisions with Morphe Patches ([9a89f43](https://github.com/sickduck60/morphe-reddit-sort/commit/9a89f43077aa1dc9ab1db56fb51a44d39cb4fe90))
+
 ## [1.0.3-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2...v1.0.3-dev.1) (2026-12-27)
 
 ### 🐛 Bug Fixes
