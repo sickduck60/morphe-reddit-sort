@@ -62,6 +62,18 @@ public final class MediaSortExtension {
             }
             return ALL;
         }
+
+        static MediaType fromFilterPostTypeName(String filterPostTypeName) {
+            if (filterPostTypeName == null) {
+                return ALL;
+            }
+            for (MediaType type : values()) {
+                if (filterPostTypeName.equals(type.filterPostTypeName)) {
+                    return type;
+                }
+            }
+            return ALL;
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -80,6 +92,8 @@ public final class MediaSortExtension {
 
     public interface QueryAccess {
         String patch_mediaSort_getQuery();
+
+        String patch_mediaSort_getSubredditPrefixed();
     }
 
     public interface ResponseMetadataAccess {
@@ -808,6 +822,26 @@ public final class MediaSortExtension {
     }
 
     private static MediaType getSelectionForFilterValues(FilterValuesAccess filterValues) {
+        if (filterValues == null) {
+            return MediaType.ALL;
+        }
+        try {
+            List<?> postTypes = filterValues.patch_mediaSort_getPostTypes();
+            if (postTypes != null && postTypes.size() == 1) {
+                Object entry = postTypes.get(0);
+                if (entry != null) {
+                    String name = entry instanceof Enum
+                            ? ((Enum<?>) entry).name()
+                            : String.valueOf(entry);
+                    MediaType direct = MediaType.fromFilterPostTypeName(name);
+                    if (direct != MediaType.ALL) {
+                        return direct;
+                    }
+                }
+            }
+        } catch (Throwable ex) {
+            Logger.printException(() -> "getSelectionForFilterValues postTypes lookup failure", ex);
+        }
         String key = extractQuerySelectionKey(filterValues);
         if (key != null) {
             MediaType type = QUERY_SELECTION.get(key);
@@ -827,8 +861,15 @@ public final class MediaSortExtension {
             if (!(queryObj instanceof QueryAccess)) {
                 return null;
             }
-            String queryText = ((QueryAccess) queryObj).patch_mediaSort_getQuery();
-            return queryText != null ? queryText.toLowerCase(Locale.ROOT) : null;
+            QueryAccess queryAccess = (QueryAccess) queryObj;
+            String queryText = queryAccess.patch_mediaSort_getQuery();
+            String subreddit = queryAccess.patch_mediaSort_getSubredditPrefixed();
+            String normalizedQuery = queryText != null ? queryText.trim().toLowerCase(Locale.ROOT) : "";
+            String normalizedSub = subreddit != null ? subreddit.trim().toLowerCase(Locale.ROOT) : "";
+            if (normalizedQuery.isEmpty() && normalizedSub.isEmpty()) {
+                return null;
+            }
+            return normalizedSub + "|" + normalizedQuery;
         } catch (Throwable ex) {
             Logger.printException(() -> "extractQuerySelectionKey failure", ex);
             return null;

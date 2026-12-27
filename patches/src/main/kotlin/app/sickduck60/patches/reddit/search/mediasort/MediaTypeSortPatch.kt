@@ -616,11 +616,18 @@ val mediaTypeSortPatch = patch(
         }
 
         val queryClass = classDefBy("Lcom/reddit/domain/model/search/Query;")
-        mutableClassDefBy(queryClass.type).addPatchInterface(
-            QUERY_INTERFACE,
-            "patch_mediaSort_getQuery",
-            queryClass.findZeroArgMethod("getQuery", "Ljava/lang/String;"),
-        )
+        mutableClassDefBy(queryClass.type).apply {
+            addPatchInterface(
+                QUERY_INTERFACE,
+                "patch_mediaSort_getQuery",
+                queryClass.findZeroArgMethod("getQuery", "Ljava/lang/String;"),
+            )
+            addPatchInterface(
+                QUERY_INTERFACE,
+                "patch_mediaSort_getSubredditPrefixed",
+                queryClass.findZeroArgMethod("getSubredditPrefixed", "Ljava/lang/String;"),
+            )
+        }
 
         val trackingCtxParams = trackingContextTwoArgInit.parameterTypes.joinToString("")
         val optionInitParams = dropdownOptionInit.parameterTypes.joinToString("")
