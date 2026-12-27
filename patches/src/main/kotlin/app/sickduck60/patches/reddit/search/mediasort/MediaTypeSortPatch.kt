@@ -599,12 +599,12 @@ val mediaTypeSortPatch = patch(
 
         // 9. Attach patch-time interfaces & configure minimal MediaSortExtension bridge stubs.
         mutableClassDefBy(filterValuesClass.type).apply {
-            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getPane", filterValuesPaneField)
-            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getPostTypes", filterValuesPostTypesField)
-            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_getQuery", filterValuesQueryField)
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_mediaSort_getPane", filterValuesPaneField)
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_mediaSort_getPostTypes", filterValuesPostTypesField)
+            addPatchInterface(FILTER_VALUES_INTERFACE, "patch_mediaSort_getQuery", filterValuesQueryField)
             addPatchInterface(
                 FILTER_VALUES_INTERFACE,
-                "patch_withPostTypes",
+                "patch_mediaSort_withPostTypes",
                 buildCopyWithReplacedFieldSmali(
                     classType = filterValuesClass.type,
                     ctor = filterValuesFullInit,
@@ -618,7 +618,7 @@ val mediaTypeSortPatch = patch(
         val queryClass = classDefBy("Lcom/reddit/domain/model/search/Query;")
         mutableClassDefBy(queryClass.type).addPatchInterface(
             QUERY_INTERFACE,
-            "patch_getQuery",
+            "patch_mediaSort_getQuery",
             queryClass.findZeroArgMethod("getQuery", "Ljava/lang/String;"),
         )
 
@@ -630,10 +630,10 @@ val mediaTypeSortPatch = patch(
         val dropdownPresentationParamType = searchDropdownInit.parameterTypes[1].toString()
 
         mutableClassDefBy(metadataClass.type).apply {
-            addPatchInterface(RESPONSE_METADATA_INTERFACE, "patch_getLocalModifiers", metadataLocalModifiersField)
+            addPatchInterface(RESPONSE_METADATA_INTERFACE, "patch_mediaSort_getLocalModifiers", metadataLocalModifiersField)
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_withLocalModifiers",
+                "patch_mediaSort_withLocalModifiers",
                 buildCopyWithReplacedFieldSmali(
                     classType = metadataClass.type,
                     ctor = metadataFullInit,
@@ -644,7 +644,7 @@ val mediaTypeSortPatch = patch(
             )
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_createFallbackTelemetry",
+                "patch_mediaSort_createFallbackTelemetry",
                 """
                 const/4 v0, 0x0
                 new-instance v1, $trackingContextClassName
@@ -656,7 +656,7 @@ val mediaTypeSortPatch = patch(
             )
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_createDropdownOption",
+                "patch_mediaSort_createDropdownOption",
                 """
                 new-instance v0, $dropdownOptionClassName
                 invoke-direct { v0, p1, p2, p3 }, $dropdownOptionClassName-><init>($optionInitParams)V
@@ -666,7 +666,7 @@ val mediaTypeSortPatch = patch(
             )
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_createDropdownPresentation",
+                "patch_mediaSort_createDropdownPresentation",
                 """
                 new-instance v0, ${dropdownPresentationClass.type}
                 move-object/from16 v1, p1
@@ -681,7 +681,7 @@ val mediaTypeSortPatch = patch(
             )
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_createFilterBehavior",
+                "patch_mediaSort_createFilterBehavior",
                 """
                 new-instance v0, ${behaviorClass.type}
                 move-object/from16 v1, p1
@@ -704,7 +704,7 @@ val mediaTypeSortPatch = patch(
             )
             addPatchInterface(
                 RESPONSE_METADATA_INTERFACE,
-                "patch_createSearchDropdown",
+                "patch_mediaSort_createSearchDropdown",
                 """
                 new-instance v0, ${searchDropdownClass.type}
                 check-cast p2, $dropdownPresentationParamType
@@ -716,32 +716,32 @@ val mediaTypeSortPatch = patch(
         }
 
         mutableClassDefBy(eventClass.type).apply {
-            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_getModifierId", modifierEventIdField)
-            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_getBehaviorId", modifierEventBehaviorIdField)
+            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_mediaSort_getModifierId", modifierEventIdField)
+            addPatchInterface(DROPDOWN_EVENT_INTERFACE, "patch_mediaSort_getBehaviorId", modifierEventBehaviorIdField)
         }
 
         mutableClassDefBy(behaviorClass.type).addPatchInterface(
             FILTER_BEHAVIOR_INTERFACE,
-            "patch_getTelemetry",
+            "patch_mediaSort_getTelemetry",
             behaviorTelemetryField,
         )
 
         mutableClassDefBy(vmClass.type).apply {
-            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_getController", vmControllerField)
-            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_reload", vmReloadMethod)
+            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_mediaSort_getController", vmControllerField)
+            addPatchInterface(VIEW_MODEL_INTERFACE, "patch_mediaSort_reload", vmReloadMethod)
         }
 
         mutableClassDefBy(dataSourceClass.type).addPatchInterface(
             PAGING_DATA_SOURCE_INTERFACE,
-            "patch_getController",
+            "patch_mediaSort_getController",
             dataSourceControllerField,
         )
 
         mutableClassDefBy(outcomeSuccessClass.type).apply {
-            addPatchInterface(OUTCOME_SUCCESS_INTERFACE, "patch_getValue", outcomeSuccessValueField)
+            addPatchInterface(OUTCOME_SUCCESS_INTERFACE, "patch_mediaSort_getValue", outcomeSuccessValueField)
             addPatchInterface(
                 OUTCOME_SUCCESS_INTERFACE,
-                "patch_setValue",
+                "patch_mediaSort_setValue",
                 """
                 iput-object p1, p0, ${outcomeSuccessClass.type}->${outcomeSuccessValueField.name}:${outcomeSuccessValueField.type}
                 return-void
@@ -751,20 +751,20 @@ val mediaTypeSortPatch = patch(
         }
 
         mutableClassDefBy(searchResultClass.type).apply {
-            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_getFeedElements", pageResultFeedElementsField)
+            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_mediaSort_getFeedElements", pageResultFeedElementsField)
             addPatchInterface(
                 PAGE_RESULT_INTERFACE,
-                "patch_setFeedElements",
+                "patch_mediaSort_setFeedElements",
                 """
                 iput-object p1, p0, ${searchResultClass.type}->${pageResultFeedElementsField.name}:${pageResultFeedElementsField.type}
                 return-void
                 """.trimIndent(),
                 listOf("Ljava/util/List;"),
             )
-            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_getAfterId", nextCursorField)
+            addPatchInterface(PAGE_RESULT_INTERFACE, "patch_mediaSort_getAfterId", nextCursorField)
             addPatchInterface(
                 PAGE_RESULT_INTERFACE,
-                "patch_setAfterId",
+                "patch_mediaSort_setAfterId",
                 """
                 iput-object p1, p0, ${searchResultClass.type}->${nextCursorField.name}:${nextCursorField.type}
                 return-void
@@ -775,99 +775,99 @@ val mediaTypeSortPatch = patch(
 
         mutableClassDefBy(mediaElementClass.type).addPatchInterface(
             MEDIA_ELEMENT_INTERFACE,
-            "patch_getPost",
+            "patch_mediaSort_getPost",
             mediaElementPostField,
         )
 
         mutableClassDefBy(postInfoClass.type).apply {
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getGallery", postGalleryMethod)
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getUrl", postUrlMethod)
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_isVideo", postIsVideoMethod)
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPostHint", postHintMethod)
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPreview", postPreviewMethod)
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getMedia", postLinkMediaMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getGallery", postGalleryMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getUrl", postUrlMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_isVideo", postIsVideoMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getPostHint", postHintMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getPreview", postPreviewMethod)
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getMedia", postLinkMediaMethod)
         }
 
         val linkClass = classDefBy("Lcom/reddit/domain/model/Link;")
         mutableClassDefBy(linkClass.type).apply {
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getGallery", linkClass.findZeroArgMethod("getGallery"))
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getUrl", linkClass.findZeroArgMethod("getUrl", "Ljava/lang/String;"))
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_isVideo", linkClass.findZeroArgMethod("isVideo", "Z"))
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPostHint", linkClass.findZeroArgMethod("getPostHint", "Ljava/lang/String;"))
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getPreview", linkClass.findZeroArgMethod("getPreview"))
-            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_getMedia", linkClass.findZeroArgMethod("getMedia"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getGallery", linkClass.findZeroArgMethod("getGallery"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getUrl", linkClass.findZeroArgMethod("getUrl", "Ljava/lang/String;"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_isVideo", linkClass.findZeroArgMethod("isVideo", "Z"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getPostHint", linkClass.findZeroArgMethod("getPostHint", "Ljava/lang/String;"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getPreview", linkClass.findZeroArgMethod("getPreview"))
+            addPatchInterface(MEDIA_SOURCE_INTERFACE, "patch_mediaSort_getMedia", linkClass.findZeroArgMethod("getMedia"))
         }
 
         val searchPostClass = classDefBy("Lcom/reddit/domain/model/SearchPost;")
         mutableClassDefBy(searchPostClass.type).addPatchInterface(
             SEARCH_POST_INTERFACE,
-            "patch_getLink",
+            "patch_mediaSort_getLink",
             searchPostClass.findZeroArgMethod("getLink"),
         )
 
         val postGalleryClass = classDefBy("Lcom/reddit/domain/model/PostGallery;")
         mutableClassDefBy(postGalleryClass.type).addPatchInterface(
             POST_GALLERY_INTERFACE,
-            "patch_getItems",
+            "patch_mediaSort_getItems",
             postGalleryClass.findZeroArgMethod("getItems", "Ljava/util/List;"),
         )
 
         val previewClass = classDefBy("Lcom/reddit/domain/model/Preview;")
         mutableClassDefBy(previewClass.type).apply {
-            addPatchInterface(PREVIEW_INTERFACE, "patch_getImages", previewClass.findZeroArgMethod("getImages", "Ljava/util/List;"))
-            addPatchInterface(PREVIEW_INTERFACE, "patch_getRedditVideoPreview", previewClass.findZeroArgMethod("getRedditVideoPreview"))
+            addPatchInterface(PREVIEW_INTERFACE, "patch_mediaSort_getImages", previewClass.findZeroArgMethod("getImages", "Ljava/util/List;"))
+            addPatchInterface(PREVIEW_INTERFACE, "patch_mediaSort_getRedditVideoPreview", previewClass.findZeroArgMethod("getRedditVideoPreview"))
         }
 
         val previewImageClass = classDefBy("Lcom/reddit/domain/model/Image;")
         mutableClassDefBy(previewImageClass.type).addPatchInterface(
             PREVIEW_IMAGE_INTERFACE,
-            "patch_getVariants",
+            "patch_mediaSort_getVariants",
             previewImageClass.findZeroArgMethod("getVariants"),
         )
 
         val variantsClass = classDefBy("Lcom/reddit/domain/model/Variants;")
         mutableClassDefBy(variantsClass.type).apply {
-            addPatchInterface(VARIANTS_INTERFACE, "patch_getGif", variantsClass.findZeroArgMethod("getGif"))
-            addPatchInterface(VARIANTS_INTERFACE, "patch_getMp4", variantsClass.findZeroArgMethod("getMp4"))
+            addPatchInterface(VARIANTS_INTERFACE, "patch_mediaSort_getGif", variantsClass.findZeroArgMethod("getGif"))
+            addPatchInterface(VARIANTS_INTERFACE, "patch_mediaSort_getMp4", variantsClass.findZeroArgMethod("getMp4"))
         }
 
         val linkMediaClass = classDefBy("Lcom/reddit/domain/model/LinkMedia;")
         mutableClassDefBy(linkMediaClass.type).addPatchInterface(
             LINK_MEDIA_INTERFACE,
-            "patch_getRedditVideo",
+            "patch_mediaSort_getRedditVideo",
             linkMediaClass.findZeroArgMethod("getRedditVideo"),
         )
 
         val redditVideoClass = classDefBy("Lcom/reddit/domain/model/RedditVideo;")
         mutableClassDefBy(redditVideoClass.type).addPatchInterface(
             REDDIT_VIDEO_INTERFACE,
-            "patch_isGif",
+            "patch_mediaSort_isGif",
             redditVideoClass.findZeroArgMethod("isGif", "Z"),
         )
 
         mutableClassDefBy(cachedRequestType).addPatchInterface(
             CACHED_REQUEST_INTERFACE,
-            "patch_getFilterValues",
+            "patch_mediaSort_getFilterValues",
             cachedRequestFilterValuesField,
         )
         mutableClassDefBy(searchMediaInitialMethod.definingClass).addPatchInterface(
             SEARCH_MEDIA_DS_INTERFACE,
-            "patch_getCacheHolder",
+            "patch_mediaSort_getCacheHolder",
             smCacheHolderRef,
         )
         mutableClassDefBy(smCacheHolderRef.type).addPatchInterface(
             SEARCH_CACHE_HOLDER_INTERFACE,
-            "patch_getCacheMap",
+            "patch_mediaSort_getCacheMap",
             smCacheMapField,
         )
         mutableClassDefBy(fbpConfigFieldRef.type).addPatchInterface(
             FULL_BLEED_CONFIG_INTERFACE,
-            "patch_getParams",
+            "patch_mediaSort_getParams",
             fullBleedConfigParamsField,
         )
         mutableClassDefBy("Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;").addPatchInterface(
             PARAMS_INTERFACE,
-            "patch_getKey",
+            "patch_mediaSort_getKey",
             fullBleedParamsKeyField,
         )
 
