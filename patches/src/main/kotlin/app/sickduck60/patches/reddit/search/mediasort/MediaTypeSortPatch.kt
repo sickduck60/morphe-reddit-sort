@@ -124,6 +124,10 @@ val mediaTypeSortPatch = patch(
         ) ?: filterValuesFieldOrder.split(",").getOrNull(4)
             ?: throw PatchException("Missing postTypes field on FilterValues")
 
+        val filterValuesQueryField = filterValuesClass.instanceFields.firstOrNull { f ->
+            f.type == "Lcom/reddit/domain/model/search/Query;"
+        }?.name ?: throw PatchException("Missing query field on FilterValues")
+
         val vmStateMethod = CombinedSearchResultsViewModelStateFingerprint.method
         val filterValuesPaneField = findFieldOnClassInMethod(
             vmStateMethod,
@@ -432,6 +436,135 @@ val mediaTypeSortPatch = patch(
         }?.let { (it as ReferenceInstruction).reference as FieldReference }
             ?: throw PatchException("Missing Lkotlin/Unit sget-object in event collector")
 
+        // 8b. Locate SearchMediaDataSource initial/fetchResults sites for full-screen media swipe filtering.
+        val searchMediaInitialMethod = SearchMediaInitialFingerprint.method
+        val smInitInsns = searchMediaInitialMethod.instructions.toList()
+        val smCheckCastIdx = smInitInsns.indexOfFirst { insn ->
+            insn.opcode == Opcode.CHECK_CAST &&
+                ((insn as? ReferenceInstruction)?.reference as? TypeReference)?.type?.let { t ->
+                    t != "Lcom/reddit/domain/model/SearchPost;" && t != "Lcom/reddit/domain/model/Link;"
+                } == true
+        }
+        if (smCheckCastIdx < 0) throw PatchException("Missing CachedMediaRequest cast in SearchMediaDataSource.getInitial")
+        val cachedRequestType =
+            ((smInitInsns[smCheckCastIdx] as ReferenceInstruction).reference as TypeReference).type
+        val cachedRequestFilterValuesField = classDefBy(cachedRequestType).instanceFields.firstOrNull { f ->
+            f.type == "Lcom/reddit/search/domain/model/FilterValues;"
+        }?.name ?: throw PatchException("Missing FilterValues field on CachedMediaRequest")
+        val smCacheReg = (smInitInsns[smCheckCastIdx] as OneRegisterInstruction).registerA
+        val smListIterIdx = smInitInsns.drop(smCheckCastIdx + 1).indexOfFirst { insn ->
+            insn.opcode == Opcode.INVOKE_INTERFACE &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == "Ljava/util/List;" && mr.name == "iterator"
+                } == true
+        }.let { if (it >= 0) it + smCheckCastIdx + 1 else -1 }
+        if (smListIterIdx < 0) throw PatchException("Missing List.iterator in SearchMediaDataSource.getInitial")
+        val smPostsListReg = (smInitInsns[smListIterIdx] as FiveRegisterInstruction).registerC
+        val smSaveCacheReg = (0..15).firstOrNull { r ->
+            r != smCacheReg && r != smPostsListReg &&
+                smInitInsns.subList(0, smListIterIdx).none { insn ->
+                    insnReadsOrWritesRegister(insn, r)
+                }
+        } ?: throw PatchException("No free register to preserve CachedMediaRequest in SearchMediaDataSource.getInitial")
+
+        val searchMediaFetchMethod = SearchMediaFetchResultsFingerprint.method
+        val smFetchInsns = searchMediaFetchMethod.instructions.toList()
+        val smFetchCacheCastIdx = smFetchInsns.indexOfFirst { insn ->
+            insn.opcode == Opcode.CHECK_CAST &&
+                ((insn as? ReferenceInstruction)?.reference as? TypeReference)?.type == cachedRequestType
+        }
+        if (smFetchCacheCastIdx < 0) throw PatchException("Missing CachedMediaRequest cast in SearchMediaDataSource.fetchResults")
+        val smFetchCacheReg = (smFetchInsns[smFetchCacheCastIdx] as OneRegisterInstruction).registerA
+        val smGetLinkIdx = smFetchInsns.indexOfLast { insn ->
+            insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == "Lcom/reddit/domain/model/SearchPost;" && mr.name == "getLink"
+                } == true
+        }
+        if (smGetLinkIdx < 0) throw PatchException("Missing SearchPost.getLink in SearchMediaDataSource.fetchResults")
+        val smPostListIterIdx = smFetchInsns.subList(0, smGetLinkIdx).lastOrNull { insn ->
+            insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == "Ljava/util/ArrayList;" && mr.name == "iterator"
+                } == true
+        }?.let { smFetchInsns.indexOf(it) }
+            ?: throw PatchException("Missing ArrayList.iterator before SearchPost.getLink")
+        val smFetchPostsReg = (smFetchInsns[smPostListIterIdx] as FiveRegisterInstruction).registerC
+        val smNewListBeforeLinkLoopIdx = smFetchInsns.subList(0, smPostListIterIdx).indexOfLast { insn ->
+            insn.opcode == Opcode.NEW_INSTANCE &&
+                ((insn as? ReferenceInstruction)?.reference as? TypeReference)?.type == "Ljava/util/ArrayList;"
+        }
+        if (smNewListBeforeLinkLoopIdx < 0) throw PatchException("Missing ArrayList alloc before link conversion loop")
+
+        // 8c. Locate Search -> Recommended fallback switch inside FullBleedDataSource.loadMoreInternal.
+        val smCacheHolderRef = smInitInsns.subList(0, smCheckCastIdx).firstOrNull { insn ->
+            insn.opcode == Opcode.IGET_OBJECT &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.definingClass ==
+                searchMediaInitialMethod.definingClass
+        }?.let { (it as ReferenceInstruction).reference as FieldReference }
+            ?: throw PatchException("Missing cache holder field in SearchMediaDataSource.getInitial")
+        val smCacheHolderField = smCacheHolderRef.name
+        val smCacheMapField = classDefBy(smCacheHolderRef.type).instanceFields.firstOrNull { f ->
+            f.type == "Ljava/util/LinkedHashMap;"
+        }?.name ?: throw PatchException("Missing LinkedHashMap cache field on ${smCacheHolderRef.type}")
+
+        val fbpLoadMoreMethod = FullBleedDataSourceLoadMoreFingerprint.method
+        val fbpInsns = fbpLoadMoreMethod.instructions.toList()
+        val fbpSearchPointIdx = fbpInsns.indexOfFirst { insn ->
+            insn.opcode == Opcode.SGET_OBJECT &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.let { fr ->
+                    fr.definingClass == "Lcom/reddit/fullbleedplayer/navigation/VideoEntryPoint;" &&
+                        fr.name == "SEARCH"
+                } == true
+        }
+        if (fbpSearchPointIdx < 0) throw PatchException("Missing VideoEntryPoint.SEARCH in FullBleedDataSource.loadMoreInternal")
+        val fbpEntryPointFieldIdx = fbpInsns.subList(0, fbpSearchPointIdx).indexOfLast { insn ->
+            insn.opcode == Opcode.IGET_OBJECT &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.type ==
+                "Lcom/reddit/fullbleedplayer/navigation/VideoEntryPoint;"
+        }
+        if (fbpEntryPointFieldIdx < 0) throw PatchException("Missing entryPoint read before VideoEntryPoint.SEARCH")
+        val fbpConfigFieldIdx = fbpInsns.subList(0, fbpEntryPointFieldIdx).indexOfLast { insn ->
+            insn.opcode == Opcode.IGET_OBJECT &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.definingClass ==
+                fbpLoadMoreMethod.definingClass
+        }
+        if (fbpConfigFieldIdx < 0) throw PatchException("Missing config field read before entryPoint read")
+        val fbpConfigFieldRef = (fbpInsns[fbpConfigFieldIdx] as ReferenceInstruction).reference as FieldReference
+        val fbpThisReg = (fbpInsns[fbpConfigFieldIdx] as TwoRegisterInstruction).registerB
+        val fbpActiveSourceIdx = fbpInsns.drop(fbpSearchPointIdx + 1).indexOfFirst { insn ->
+            insn.opcode == Opcode.IGET_OBJECT &&
+                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.definingClass ==
+                fbpLoadMoreMethod.definingClass
+        }.let { if (it >= 0) it + fbpSearchPointIdx + 1 else -1 }
+        if (fbpActiveSourceIdx < 0) throw PatchException("Missing active data source field read after VideoEntryPoint.SEARCH")
+        val fbpActiveSourceRef = (fbpInsns[fbpActiveSourceIdx] as ReferenceInstruction).reference as FieldReference
+        val fbpAreEqualIdx = fbpInsns.drop(fbpActiveSourceIdx + 1).indexOfFirst { insn ->
+            insn.opcode == Opcode.INVOKE_STATIC &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { mr ->
+                    mr.definingClass == "Lkotlin/jvm/internal/Intrinsics;" && mr.name == "areEqual"
+                } == true
+        }.let { if (it >= 0) it + fbpActiveSourceIdx + 1 else -1 }
+        if (fbpAreEqualIdx < 0 || fbpAreEqualIdx + 1 >= fbpInsns.size ||
+            fbpInsns[fbpAreEqualIdx + 1].opcode != Opcode.MOVE_RESULT
+        ) {
+            throw PatchException("Missing Intrinsics.areEqual result in FullBleedDataSource.loadMoreInternal")
+        }
+        val fbpMoveEqualIdx = fbpAreEqualIdx + 1
+        val fbpBoolReg = (fbpInsns[fbpMoveEqualIdx] as OneRegisterInstruction).registerA
+        val fbpScratchReg = (fbpInsns[fbpSearchPointIdx] as OneRegisterInstruction).registerA
+        if (fbpThisReg >= 16 || fbpBoolReg >= 16 || fbpScratchReg >= 16 ||
+            fbpBoolReg == fbpScratchReg || fbpThisReg == fbpBoolReg || fbpThisReg == fbpScratchReg
+        ) {
+            throw PatchException("Incompatible registers for FullBleedDataSource fallback guard: $fbpThisReg/$fbpBoolReg/$fbpScratchReg")
+        }
+        val fullBleedConfigParamsField = classDefBy(fbpConfigFieldRef.type).instanceFields.firstOrNull { f ->
+            f.type == "Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;"
+        }?.name ?: throw PatchException("Missing MediaDataSource\$Params field on ${fbpConfigFieldRef.type}")
+        val fullBleedParamsKeyField = classDefBy("Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;").instanceFields.firstOrNull { f ->
+            f.type == "Ljava/lang/String;"
+        }?.name ?: throw PatchException("Missing key String field on MediaDataSource\$Params")
+
         // 9. Patch MediaSortExtension configuration methods cleanly.
         val extensionClass = mutableClassDefBy(EXTENSION_CLASS)
         patchBooleanConfig(extensionClass, "useReorderMode", useReorder)
@@ -461,7 +594,13 @@ val mediaTypeSortPatch = patch(
         patchStringConfig(extensionClass, "getViewModelControllerFieldName", vmControllerField)
         patchStringConfig(extensionClass, "getViewModelReloadMethodName", vmReloadMethod)
         patchStringConfig(extensionClass, "getFilterValuesPostTypesFieldName", filterValuesPostTypesField)
+        patchStringConfig(extensionClass, "getFilterValuesQueryFieldName", filterValuesQueryField)
         patchStringConfig(extensionClass, "getFilterValuesPaneFieldName", filterValuesPaneField)
+        patchStringConfig(extensionClass, "getCachedRequestFilterValuesFieldName", cachedRequestFilterValuesField)
+        patchStringConfig(extensionClass, "getSmCacheHolderFieldName", smCacheHolderField)
+        patchStringConfig(extensionClass, "getSmCacheMapFieldName", smCacheMapField)
+        patchStringConfig(extensionClass, "getFullBleedConfigParamsFieldName", fullBleedConfigParamsField)
+        patchStringConfig(extensionClass, "getFullBleedParamsKeyFieldName", fullBleedParamsKeyField)
         patchStringConfig(extensionClass, "getOutcomeSuccessClassName", toJavaName(outcomeSuccessType))
         patchStringConfig(extensionClass, "getOutcomeSuccessValueFieldName", outcomeSuccessValueField)
         patchStringConfig(extensionClass, "getPageResultFeedElementsFieldName", pageResultFeedElementsField)
@@ -599,7 +738,68 @@ val mediaTypeSortPatch = patch(
             :morphe_continue_event
             """.trimIndent(),
         )
+
+        // Hook F1 (in SearchMediaDataSource initial load): filter CachedMediaRequest.posts before building links.
+        searchMediaInitialMethod.addInstructions(
+            smListIterIdx + 1,
+            """
+            move-result-object v$smPostsListReg
+            invoke-interface { v$smPostsListReg }, Ljava/util/List;->iterator()Ljava/util/Iterator;
+            """.trimIndent(),
+        )
+        searchMediaInitialMethod.replaceInstruction(
+            smListIterIdx,
+            "invoke-static { v$smSaveCacheReg, v$smPostsListReg }, $EXTENSION_CLASS->filterFullBleedSearchPosts(Ljava/lang/Object;Ljava/util/List;)Ljava/util/ArrayList;",
+        )
+        searchMediaInitialMethod.addInstruction(smCheckCastIdx + 1, "move-object v$smSaveCacheReg, v$smCacheReg")
+        searchMediaInitialMethod.addInstruction(0, "const/4 v$smSaveCacheReg, 0x0")
+
+        // Hook F3 (in FullBleedDataSource.loadMoreInternal): keep SearchMediaDataSource when Filter mode is active
+        // so Search exhaustion does not switch to unfiltered RecommendedMediaDataSource videos.
+        fbpLoadMoreMethod.addInstructions(
+            fbpMoveEqualIdx + 1,
+            """
+            if-nez v$fbpBoolReg, :morphe_keep_fallback_result
+            iget-object v$fbpBoolReg, v$fbpThisReg, ${fbpActiveSourceRef.definingClass}->${fbpActiveSourceRef.name}:${fbpActiveSourceRef.type}
+            iget-object v$fbpScratchReg, v$fbpThisReg, ${fbpConfigFieldRef.definingClass}->${fbpConfigFieldRef.name}:${fbpConfigFieldRef.type}
+            invoke-static { v$fbpBoolReg, v$fbpScratchReg }, $EXTENSION_CLASS->shouldKeepSearchDataSource(Ljava/lang/Object;Ljava/lang/Object;)Z
+            move-result v$fbpBoolReg
+            :morphe_keep_fallback_result
+            """.trimIndent(),
+        )
+
+        // Hook F2 (in SearchMediaDataSource paginated fetch): filter fetched SearchPosts before building links.
+        searchMediaFetchMethod.addInstructions(
+            smNewListBeforeLinkLoopIdx + 1,
+            """
+            move-result-object v$smFetchPostsReg
+            new-instance v${(smFetchInsns[smNewListBeforeLinkLoopIdx] as OneRegisterInstruction).registerA}, Ljava/util/ArrayList;
+            """.trimIndent(),
+        )
+        searchMediaFetchMethod.replaceInstruction(
+            smNewListBeforeLinkLoopIdx,
+            "invoke-static { v$smFetchCacheReg, v$smFetchPostsReg }, $EXTENSION_CLASS->filterFullBleedSearchPosts(Ljava/lang/Object;Ljava/util/List;)Ljava/util/ArrayList;",
+        )
     }
+}
+
+private fun insnReadsOrWritesRegister(insn: Instruction, reg: Int): Boolean {
+    if (insn is OneRegisterInstruction && insn.registerA == reg) return true
+    if (insn is TwoRegisterInstruction && (insn.registerA == reg || insn.registerB == reg)) return true
+    if (insn is FiveRegisterInstruction) {
+        val count = insn.registerCount
+        if (count >= 1 && insn.registerC == reg) return true
+        if (count >= 2 && insn.registerD == reg) return true
+        if (count >= 3 && insn.registerE == reg) return true
+        if (count >= 4 && insn.registerF == reg) return true
+        if (count >= 5 && insn.registerG == reg) return true
+    }
+    if (insn is RegisterRangeInstruction &&
+        reg in insn.startRegister until (insn.startRegister + insn.registerCount)
+    ) {
+        return true
+    }
+    return false
 }
 
 private fun toJavaName(descriptor: String): String =

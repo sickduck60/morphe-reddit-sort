@@ -75,6 +75,8 @@ public final class MediaSortExtension {
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, EmptyPageFetchState> EMPTY_PAGE_STATES =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final ConcurrentHashMap<String, MediaType> QUERY_SELECTION =
+            new ConcurrentHashMap<>();
     private static final int MAX_EMPTY_PAGE_FETCHES = 7;
     private static final int MAX_REORDER_PAGE_FETCHES = 9;
     private static final int MIN_REORDER_MATCHES = 4;
@@ -204,7 +206,31 @@ public final class MediaSortExtension {
         return "";
     }
 
+    public static String getFilterValuesQueryFieldName() {
+        return "";
+    }
+
     public static String getFilterValuesPaneFieldName() {
+        return "";
+    }
+
+    public static String getCachedRequestFilterValuesFieldName() {
+        return "";
+    }
+
+    public static String getSmCacheHolderFieldName() {
+        return "";
+    }
+
+    public static String getSmCacheMapFieldName() {
+        return "";
+    }
+
+    public static String getFullBleedConfigParamsFieldName() {
+        return "";
+    }
+
+    public static String getFullBleedParamsKeyFieldName() {
         return "";
     }
 
@@ -272,6 +298,9 @@ public final class MediaSortExtension {
         try {
             String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
             MediaType selected = getSelected(controller);
+            if (PANE_MEDIA.equals(pane)) {
+                recordQuerySelection(filterValues, selected);
+            }
             List<Object> desiredPostTypes = null;
 
             if (PANE_MEDIA.equals(pane) && !useReorderMode() && selected != MediaType.ALL) {
@@ -317,6 +346,7 @@ public final class MediaSortExtension {
             }
 
             MediaType selected = getSelected(controller);
+            recordQuerySelection(filterValues, selected);
             Object localModifiersObj = getFieldValue(
                     responseMetadata,
                     getResponseMetadataLocalModifiersFieldName()
@@ -506,6 +536,7 @@ public final class MediaSortExtension {
                 // Sync FilterValues.postTypes immediately before reload.
                 Object filterValues = invokeMethod0(controller, getControllerGetValuesMethodName());
                 if (filterValues != null) {
+                    recordQuerySelection(filterValues, newSelection);
                     applyFilterValuesForMedia(controller, filterValues);
                 }
 
@@ -634,8 +665,108 @@ public final class MediaSortExtension {
         }
     }
 
+    /**
+     * Hooked inside SearchMediaDataSource when preparing full-screen horizontal swipe media lists.
+     * In Filter mode on the Media tab, strips filtered-out SearchPosts so swiping left/right only
+     * navigates through items matching the selected MediaType. Always returns a fresh ArrayList.
+     */
+    public static ArrayList<Object> filterFullBleedSearchPosts(
+            Object cachedRequest,
+            List<Object> posts
+    ) {
+        if (posts == null || posts.isEmpty()) {
+            return new ArrayList<>();
+        }
+        ArrayList<Object> originalCopy = new ArrayList<>(posts);
+        if (cachedRequest == null || useReorderMode()) {
+            return originalCopy;
+        }
+        try {
+            Object filterValues = getFieldValue(
+                    cachedRequest,
+                    getCachedRequestFilterValuesFieldName()
+            );
+            if (filterValues == null) {
+                return originalCopy;
+            }
+            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            if (!PANE_MEDIA.equals(pane)) {
+                return originalCopy;
+            }
+            MediaType selected = getSelectionForFilterValues(filterValues);
+            if (selected == MediaType.ALL) {
+                return originalCopy;
+            }
+            ArrayList<Object> filtered = new ArrayList<>(originalCopy.size());
+            for (Object searchPost : originalCopy) {
+                if (searchPost == null) {
+                    continue;
+                }
+                Object link = invokeMethod0Safe(searchPost, "getLink");
+                if (link == null || classifyLink(link) == selected) {
+                    filtered.add(searchPost);
+                }
+            }
+            return filtered;
+        } catch (Throwable ex) {
+            Logger.printException(() -> "filterFullBleedSearchPosts failure", ex);
+            return originalCopy;
+        }
+    }
+
+    /**
+     * Hooked inside FullBleedDataSource.loadMoreInternal after Search exhaustion.
+     * Prevents switching from SearchMediaDataSource to RecommendedMediaDataSource when a Search
+     * Media Type filter is active in Filter mode so unfiltered recommended videos are not appended.
+     */
+    public static boolean shouldKeepSearchDataSource(
+            Object dataSource,
+            Object fullBleedConfig
+    ) {
+        if (dataSource == null || fullBleedConfig == null || useReorderMode()) {
+            return false;
+        }
+        try {
+            Object params = getFieldValue(fullBleedConfig, getFullBleedConfigParamsFieldName());
+            if (params == null) {
+                return false;
+            }
+            String searchKey = asString(getFieldValue(params, getFullBleedParamsKeyFieldName()));
+            if (searchKey == null || searchKey.isEmpty()) {
+                return false;
+            }
+            Object cacheHolder = getFieldValue(dataSource, getSmCacheHolderFieldName());
+            if (cacheHolder == null) {
+                return false;
+            }
+            Object cacheMapObj = getFieldValue(cacheHolder, getSmCacheMapFieldName());
+            if (!(cacheMapObj instanceof Map<?, ?>)) {
+                return false;
+            }
+            Object cachedRequest = ((Map<?, ?>) cacheMapObj).get(searchKey);
+            if (cachedRequest == null) {
+                return false;
+            }
+            Object filterValues = getFieldValue(
+                    cachedRequest,
+                    getCachedRequestFilterValuesFieldName()
+            );
+            if (filterValues == null) {
+                return false;
+            }
+            String pane = (String) getFieldValue(filterValues, getFilterValuesPaneFieldName());
+            if (!PANE_MEDIA.equals(pane)) {
+                return false;
+            }
+            return getSelectionForFilterValues(filterValues) != MediaType.ALL;
+        } catch (Throwable ex) {
+            Logger.printException(() -> "shouldKeepSearchDataSource failure", ex);
+            return false;
+        }
+    }
+
     // -------------------------------------------------------------------------
-    // Media Classification (SearchPostInfo / Lghd0)
+    // Media Classification (SearchPostInfo / Link)
     // -------------------------------------------------------------------------
 
     static MediaType classifyPost(Object post) {
@@ -643,63 +774,126 @@ public final class MediaSortExtension {
             return MediaType.ALL;
         }
         try {
-            // 1. Albums / Galleries
-            Object gallery = invokeMethod0Safe(post, getPostGalleryGetterName());
-            String url = asString(invokeMethod0Safe(post, getPostUrlGetterName()));
-            if (gallery != null) {
-                Object galleryItems = invokeMethod0Safe(gallery, "getItems");
-                if (galleryItems instanceof Collection<?> && !((Collection<?>) galleryItems).isEmpty()) {
-                    return MediaType.ALBUM;
-                }
-            }
-            if (url != null && url.contains("/gallery/")) {
-                return MediaType.ALBUM;
-            }
-
-            boolean isVideo = Boolean.TRUE.equals(invokeMethod0Safe(post, getPostIsVideoGetterName()));
-            String postHint = asString(invokeMethod0Safe(post, getPostHintGetterName()));
-            Object preview = invokeMethod0Safe(post, getPostPreviewGetterName());
-            Object linkMedia = invokeMethod0Safe(post, getPostLinkMediaGetterName());
-
-            Object redditVideo = linkMedia != null ? invokeMethod0Safe(linkMedia, "getRedditVideo") : null;
-            Object redditVideoPreview = preview != null ? invokeMethod0Safe(preview, "getRedditVideoPreview") : null;
-
-            // 2. GIFs (check before Video so Reddit isGif=true & .gif/.gifv classify as GIF)
-            if (Boolean.TRUE.equals(invokeMethod0Safe(redditVideo, "isGif"))
-                    || Boolean.TRUE.equals(invokeMethod0Safe(redditVideoPreview, "isGif"))) {
-                return MediaType.GIF;
-            }
-            if (hasPathExtension(url, ".gif", ".gifv")) {
-                return MediaType.GIF;
-            }
-            if (previewHasVariant(preview, "getGif")) {
-                return MediaType.GIF;
-            }
-
-            // 3. Videos
-            if (isVideo || redditVideo != null || redditVideoPreview != null) {
-                return MediaType.VIDEO;
-            }
-            if ("hosted:video".equalsIgnoreCase(postHint) || "rich:video".equalsIgnoreCase(postHint)) {
-                return MediaType.VIDEO;
-            }
-            if (hasPathExtension(url, ".mp4", ".webm")) {
-                return MediaType.VIDEO;
-            }
-            if (previewHasVariant(preview, "getMp4")) {
-                return MediaType.VIDEO;
-            }
-
-            // 4. Static Images
-            if ("image".equalsIgnoreCase(postHint)
-                    || hasPathExtension(url, ".jpg", ".jpeg", ".png", ".webp")
-                    || preview != null) {
-                return MediaType.IMAGE;
-            }
+            return classifyMediaFields(
+                    invokeMethod0Safe(post, getPostGalleryGetterName()),
+                    asString(invokeMethod0Safe(post, getPostUrlGetterName())),
+                    Boolean.TRUE.equals(invokeMethod0Safe(post, getPostIsVideoGetterName())),
+                    asString(invokeMethod0Safe(post, getPostHintGetterName())),
+                    invokeMethod0Safe(post, getPostPreviewGetterName()),
+                    invokeMethod0Safe(post, getPostLinkMediaGetterName())
+            );
         } catch (Throwable ex) {
             Logger.printException(() -> "classifyPost failure", ex);
         }
         return MediaType.ALL;
+    }
+
+    static MediaType classifyLink(Object link) {
+        if (link == null) {
+            return MediaType.ALL;
+        }
+        try {
+            return classifyMediaFields(
+                    invokeMethod0Safe(link, "getGallery"),
+                    asString(invokeMethod0Safe(link, "getUrl")),
+                    Boolean.TRUE.equals(invokeMethod0Safe(link, "isVideo")),
+                    asString(invokeMethod0Safe(link, "getPostHint")),
+                    invokeMethod0Safe(link, "getPreview"),
+                    invokeMethod0Safe(link, "getMedia")
+            );
+        } catch (Throwable ex) {
+            Logger.printException(() -> "classifyLink failure", ex);
+        }
+        return MediaType.ALL;
+    }
+
+    private static MediaType classifyMediaFields(
+            Object gallery,
+            String url,
+            boolean isVideo,
+            String postHint,
+            Object preview,
+            Object linkMedia
+    ) {
+        // 1. Albums / Galleries
+        if (gallery != null) {
+            Object galleryItems = invokeMethod0Safe(gallery, "getItems");
+            if (galleryItems instanceof Collection<?> && !((Collection<?>) galleryItems).isEmpty()) {
+                return MediaType.ALBUM;
+            }
+        }
+        if (url != null && url.contains("/gallery/")) {
+            return MediaType.ALBUM;
+        }
+
+        Object redditVideo = linkMedia != null ? invokeMethod0Safe(linkMedia, "getRedditVideo") : null;
+        Object redditVideoPreview = preview != null ? invokeMethod0Safe(preview, "getRedditVideoPreview") : null;
+
+        // 2. GIFs (check before Video so Reddit isGif=true & .gif/.gifv classify as GIF)
+        if (Boolean.TRUE.equals(invokeMethod0Safe(redditVideo, "isGif"))
+                || Boolean.TRUE.equals(invokeMethod0Safe(redditVideoPreview, "isGif"))) {
+            return MediaType.GIF;
+        }
+        if (hasPathExtension(url, ".gif", ".gifv")) {
+            return MediaType.GIF;
+        }
+        if (previewHasVariant(preview, "getGif")) {
+            return MediaType.GIF;
+        }
+
+        // 3. Videos
+        if (isVideo || redditVideo != null || redditVideoPreview != null) {
+            return MediaType.VIDEO;
+        }
+        if ("hosted:video".equalsIgnoreCase(postHint) || "rich:video".equalsIgnoreCase(postHint)) {
+            return MediaType.VIDEO;
+        }
+        if (hasPathExtension(url, ".mp4", ".webm")) {
+            return MediaType.VIDEO;
+        }
+        if (previewHasVariant(preview, "getMp4")) {
+            return MediaType.VIDEO;
+        }
+
+        // 4. Static Images
+        if ("image".equalsIgnoreCase(postHint)
+                || hasPathExtension(url, ".jpg", ".jpeg", ".png", ".webp")
+                || preview != null) {
+            return MediaType.IMAGE;
+        }
+        return MediaType.ALL;
+    }
+
+    private static void recordQuerySelection(Object filterValues, MediaType selected) {
+        String key = extractQuerySelectionKey(filterValues);
+        if (key != null && !key.isEmpty()) {
+            QUERY_SELECTION.put(key, selected);
+        }
+    }
+
+    private static MediaType getSelectionForFilterValues(Object filterValues) {
+        String key = extractQuerySelectionKey(filterValues);
+        if (key != null) {
+            MediaType type = QUERY_SELECTION.get(key);
+            if (type != null) {
+                return type;
+            }
+        }
+        return MediaType.ALL;
+    }
+
+    private static String extractQuerySelectionKey(Object filterValues) {
+        if (filterValues == null) {
+            return null;
+        }
+        try {
+            Object queryObj = getFieldValue(filterValues, getFilterValuesQueryFieldName());
+            String queryText = asString(invokeMethod0Safe(queryObj, "getQuery"));
+            return queryText != null ? queryText.toLowerCase(Locale.ROOT) : null;
+        } catch (Throwable ex) {
+            Logger.printException(() -> "extractQuerySelectionKey failure", ex);
+            return null;
+        }
     }
 
     private static boolean previewHasVariant(Object preview, String variantGetter) {

@@ -130,3 +130,65 @@ internal object CombinedSearchResultsViewModelStateFingerprint : Fingerprint(
         string("hide_chat_bubble"),
     ),
 )
+
+internal object SearchMediaInitialFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;", "Ljava/lang/String;"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/reddit/domain/model/SearchPost;",
+            name = "getLink",
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+    ),
+)
+
+internal object SearchMediaFetchResultsFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("L", "Ljava/lang/String;", "I", "L"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/reddit/domain/model/SearchPost;",
+            name = "getLink",
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+        fieldAccess(
+            definingClass = "Lcom/reddit/fullbleedplayer/data/ContentSource;",
+            name = "NETWORK",
+            opcode = Opcode.SGET_OBJECT,
+        ),
+    ),
+)
+
+internal object FullBleedDataSourceLoadMoreFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf(
+        "I",
+        "Lcom/reddit/fullbleedplayer/analytics/loadlifecycle/LoadTrigger;",
+        "L",
+        "Lcom/reddit/fullbleedplayer/data/MediaDataSource\$Params;",
+        "L",
+    ),
+    filters = listOf(
+        fieldAccess(
+            definingClass = "Lcom/reddit/fullbleedplayer/ui/MediaPage\$Error\$SourceType;",
+            name = "BATCH",
+            opcode = Opcode.SGET_OBJECT,
+        ),
+        methodCall(
+            definingClass = "Lcom/reddit/fullbleedplayer/ui/MediaPage\$Error\$SourceType;",
+            name = "getId",
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+        fieldAccess(
+            definingClass = "Lcom/reddit/fullbleedplayer/navigation/VideoEntryPoint;",
+            name = "SEARCH",
+            opcode = Opcode.SGET_OBJECT,
+        ),
+        methodCall(
+            definingClass = "Lkotlin/jvm/internal/Intrinsics;",
+            name = "areEqual",
+            opcode = Opcode.INVOKE_STATIC,
+        ),
+    ),
+)
