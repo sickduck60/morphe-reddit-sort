@@ -1,3 +1,15 @@
+## [1.0.2-dev.2](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.2-dev.1...v1.0.2-dev.2) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* filter full-screen media viewer results in filter mode ([71c7444](https://github.com/sickduck60/morphe-reddit-sort/commit/71c744448d3a8172a5be5569155e12c3b96211e9))
+
+## [1.0.2-dev.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.1...v1.0.2-dev.1) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* replace swallowed exceptions with Logger.printException ([be5b3d7](https://github.com/sickduck60/morphe-reddit-sort/commit/be5b3d7e02712576cbbde1527737123fbe7a8304))
+
 ## [1.0.1](https://github.com/sickduck60/morphe-reddit-sort/compare/v1.0.0...v1.0.1) (2026-12-26)
 
 ### 🐛 Bug Fixes
